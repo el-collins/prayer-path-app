@@ -12,8 +12,12 @@ roles in PostgreSQL. No Firebase project has been created for you yet.
    serves our Expo Android app; native Google sign-in is not part of this phase.
 3. Under Authentication, enable **Email/Password** sign-in. Configure a password
    policy and enable email enumeration protection.
+3b. Also enable the **Google** sign-in provider (used on the web PWA and admin
+    dashboard only — see [Phase 8](phase-8.md)). No extra Google Cloud Console
+    OAuth client is needed for the web flow; Firebase provisions one itself.
 4. Add `localhost` and your eventual PWA/admin hostnames to Authentication's
-   authorized domains. Use HTTPS for deployed sites.
+   authorized domains. Use HTTPS for deployed sites. Google sign-in in
+   particular will fail on any hostname not in this list.
 5. Copy the web app's `apiKey`, `authDomain`, `projectId` and `appId`. These are
    public client configuration, not the private service-account key.
 

@@ -2,8 +2,10 @@
 
 Updated: 2026-12-10. In progress; this report covers only what has landed so
 far (Docker healthchecks, basic rate limiting and request logging, a Firebase
-credential fix found during deployment). Security, monitoring, backups and
-device/APK acceptance remain open — see Acceptance still required.
+credential fix found during deployment, two Docker build bugs found during a
+real Coolify deploy, and Google sign-in on the web clients). Security,
+monitoring, backups and device/APK acceptance remain open — see Acceptance
+still required.
 
 ## Implemented
 
@@ -52,6 +54,48 @@ device/APK acceptance remain open — see Acceptance still required.
   still re-applied on every call).
 - New settings: `LOG_LEVEL`, `RATE_LIMIT_ENABLED`, `RATE_LIMIT_PER_MINUTE`
   (`.env.example` updated to match).
+- **Two real Docker build/runtime bugs**, found on the user's own Coolify
+  deploy attempts, not locally (Docker's engine stayed unreachable all
+  session):
+  - PWA/admin/backend healthchecks all probed `http://localhost/...`;
+    Alpine/musl can resolve `localhost` to `::1` first, and none of these
+    images listen on IPv6, so the probe hit a dead socket and Coolify marked
+    the container unhealthy. All three now probe `127.0.0.1` explicitly.
+  - `apps/admin/Dockerfile`'s builder stage copied only
+    `/repo/node_modules` out of the deps stage. `package-lock.json` hoists a
+    stray `tailwindcss@3.4.19` (pulled in transitively by something else in
+    the workspace) to the repo root and nests admin's real
+    `tailwindcss@4.3.5` under `apps/admin/node_modules` to avoid the clash —
+    ordinary npm workspace dedup behavior. The partial copy silently dropped
+    that nested directory, so `@tailwindcss/postcss` resolved the wrong
+    major (or nothing) and the build failed with
+    `Can't resolve 'tailwindcss'`. Fixed by copying the whole deps image
+    instead of just its top-level `node_modules`. `next.config.ts` also now
+    sets `turbopack.root` explicitly to the repo root; this did not turn out
+    to be the actual fix, but is a reasonable thing to pin down explicitly
+    in a monorepo regardless.
+- **Google sign-in**, web only (PWA + admin dashboard), added alongside the
+  existing email/password form, not replacing it — per the user's explicit
+  choice. No native Android/iOS support: that needs a separate OAuth client
+  per platform and a dev-client rebuild, out of scope here.
+  - `packages/auth/src/index.ts` now re-exports `GoogleAuthProvider`,
+    `signInWithPopup`, `signInWithRedirect` and `getRedirectResult` from
+    `firebase/auth`, and `authErrorMessage` gained cases for
+    `auth/popup-closed-by-user`, `auth/popup-blocked` and
+    `auth/account-exists-with-different-credential`.
+  - Admin (`sign-in-form.tsx`) uses `signInWithPopup` — it only ever runs in
+    a desktop browser tab, where a popup is reliable.
+  - The PWA (`auth-form.tsx`, shared with the native RN tree but gated
+    behind `Platform.OS === "web"`) uses `signInWithRedirect` instead: an
+    installed/standalone PWA has no browser chrome to host a popup, so
+    redirect is the reliable choice there. A `useEffect` calls
+    `getRedirectResult(auth)` once on mount to surface any error from a
+    completed redirect (a successful sign-in is already picked up by the
+    existing `onIdTokenChanged`-based `useAuthState` hook without this call).
+  - Requires the Google provider enabled in the Firebase console (the user
+    did this already) and every deployed hostname — PWA and admin — listed
+    under Authentication's authorized domains, or the redirect/popup fails;
+    see [Firebase setup](firebase-setup.md).
 
 ## Scope boundary
 
@@ -71,6 +115,12 @@ device/APK acceptance remain open — see Acceptance still required.
 - No monitoring/alerting, backup strategy, or additional security hardening
   (beyond what Phases 0–7 already had) exists yet; these remain open, see
   below.
+- Google sign-in has no native/Android counterpart; a user on the APK build
+  (once one exists) only sees email/password. Account linking between a
+  pre-existing email/password account and a Google sign-in on the same
+  address is handled by Firebase itself returning
+  `auth/account-exists-with-different-credential`, surfaced as a plain
+  message — no in-app credential-linking flow was built.
 
 ## Local verification
 
@@ -82,16 +132,30 @@ device/APK acceptance remain open — see Acceptance still required.
 - Backend Ruff and mypy (40 source files) passed.
 - `npm run build:admin` passed, confirming the new `/api/admin/health` route
   compiles and is listed in the build's route table.
+- After adding Google sign-in: `npm run typecheck`, `npm run build:admin`,
+  `npm run build:pwa` and `npm test` (26 tests, unchanged — no new
+  automated coverage of the Google flow itself, since it needs a live
+  Firebase project and a real browser) all passed. `npm run lint` surfaces
+  the same two pre-existing, unrelated findings as before.
+- The nested-`node_modules` admin Dockerfile bug and the IPv6 healthcheck
+  bug were both diagnosed from Coolify's own build/runtime logs plus a
+  local `package-lock.json` read (confirming the two separate `tailwindcss`
+  resolution entries) — not from an actual `docker build`, since Docker's
+  engine stayed unreachable here all session.
 
 ## Acceptance still required
 
 - The user is deploying the current images to Coolify directly and will
   report back any errors; no `docker build`/deploy has been run from this
   session itself.
-- No live healthcheck has been observed passing in Coolify yet — only the
-  underlying HTTP/process checks were verified to return the right status
-  locally (`curl`-equivalent checks were not run against a built image, since
-  Docker's engine is still unreachable here).
+- No live healthcheck has been observed passing in Coolify yet, and the
+  admin image's Dockerfile fix has not been confirmed against a real build
+  either — only the underlying mechanism was verified locally (the IPv6
+  theory via `127.0.0.1` being the known fix for this exact Alpine/musl
+  symptom; the nested-`node_modules` theory via reading the lockfile).
+- Google sign-in has not been exercised against a live Firebase project or
+  a real browser from this session — the user enabled the provider in the
+  Firebase console but it has not yet been clicked through end to end.
 - Monitoring/alerting, a documented Postgres backup approach, and
   PWA/APK device acceptance are all still outstanding from Phase 8's scope
   per `docs/progress.md`.

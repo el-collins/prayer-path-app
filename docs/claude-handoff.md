@@ -78,9 +78,23 @@ convention. Firebase's `FIREBASE_SERVICE_ACCOUNT_JSON` now accepts base64 as
 well as raw JSON (`parse_service_account` in `identity.py`) — found because
 the user's own Coolify deploy used `base64 -w0` to avoid its env-var UI
 mangling the raw value. Docker healthchecks were added to all three images
-after Coolify reported "Running (no healthcheck)" on a real deploy. No
-monitoring/alerting, backup strategy, or PWA/APK device acceptance exists
-yet.
+after Coolify reported "Running (no healthcheck)" on a real deploy, then had
+to be changed from `localhost` to `127.0.0.1` after the PWA's still failed
+live — Alpine/musl can resolve `localhost` to `::1` first, and none of
+these images listen on IPv6. Separately, `apps/admin/Dockerfile`'s builder
+stage only copied the deps stage's top-level `node_modules`, silently
+dropping a nested `apps/admin/node_modules/tailwindcss` that npm creates
+when a workspace's dependency version conflicts with what gets hoisted to
+the root (confirmed by reading `package-lock.json`'s two separate
+`tailwindcss` entries) — fixed by copying the whole deps image. Both bugs
+were found only through the user's own live Coolify deploy attempts; Docker's
+engine stayed unreachable here all session, so neither was locally
+reproduced against a real build. Google sign-in (web-only: PWA + admin,
+alongside email/password, not replacing it) was added after the user
+enabled the provider in the Firebase console — admin uses `signInWithPopup`,
+the PWA uses `signInWithRedirect` (no popup host in an installed/standalone
+PWA); see [Phase 8](phase-8.md). No monitoring/alerting, backup strategy, or
+PWA/APK device acceptance exists yet.
 
 ### Phase 7 boundary
 
@@ -175,6 +189,11 @@ deployment this phase targets.
   `app/core/logging.py` (`configure_logging`), both wired into
   `app/main.py`'s `create_app`; `app/services/identity.py`'s
   `parse_service_account` (base64 fallback).
+- Google sign-in: `packages/auth/src/index.ts` (`GoogleAuthProvider`,
+  `signInWithPopup`, `signInWithRedirect`, `getRedirectResult`,
+  `authErrorMessage`'s new cases), `apps/admin/components/sign-in-form.tsx`
+  (`signInWithGoogle`, popup), `apps/mobile/src/components/auth-form.tsx`
+  (`signInWithGoogle`, redirect, web-gated via `Platform.OS`).
 - Tests: `backend/tests/test_programmes.py`, `backend/tests/test_generation.py`,
   `backend/tests/test_export_render.py`, `backend/tests/test_migrations.py`,
   `backend/tests/test_identity.py`, `backend/tests/test_rate_limit.py`,

@@ -3,8 +3,10 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   authErrorMessage,
+  GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   useAuthState,
   type User,
@@ -45,6 +47,18 @@ export function SignInForm() {
       setMessage(authErrorMessage(error));
     } finally {
       setPassword("");
+      setBusy(false);
+    }
+  }
+  async function signInWithGoogle() {
+    if (!auth || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await openDashboard((await signInWithPopup(auth, new GoogleAuthProvider())).user);
+    } catch (error) {
+      setMessage(authErrorMessage(error));
+    } finally {
       setBusy(false);
     }
   }
@@ -89,6 +103,15 @@ export function SignInForm() {
         </>
       ) : (
         <>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void signInWithGoogle()}
+            className="min-h-12 w-full rounded-lg border border-[#143b33]/30 px-5 py-3 font-semibold disabled:opacity-60"
+          >
+            Sign in with Google
+          </button>
+          <p className="text-center text-sm text-[#143b33]/60">or</p>
           <label className="block font-semibold">
             Email
             <input

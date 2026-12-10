@@ -1,10 +1,13 @@
-import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Text, TextInput, View } from "react-native";
 import {
   authErrorMessage,
   createUserWithEmailAndPassword,
+  getRedirectResult,
+  GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithRedirect,
   type Auth,
 } from "@prayerpath/auth";
 import { AccountButton } from "./account-button";
@@ -16,6 +19,15 @@ export function AuthForm({ auth }: { auth: Auth }) {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    getRedirectResult(auth).catch((error) => setMessage(authErrorMessage(error)));
+  }, [auth]);
+
+  function signInWithGoogle() {
+    void signInWithRedirect(auth, new GoogleAuthProvider());
+  }
   const title =
     mode === "reset"
       ? "Reset your password"
@@ -70,6 +82,17 @@ export function AuthForm({ auth }: { auth: Auth }) {
       >
         {title}
       </Text>
+      {Platform.OS === "web" && mode !== "reset" && (
+        <>
+          <AccountButton
+            secondary
+            title="Continue with Google"
+            disabled={busy}
+            onPress={signInWithGoogle}
+          />
+          <Text className="mb-5 text-center text-sm text-muted">or</Text>
+        </>
+      )}
       <Text className="mb-2 font-semibold text-forest">Email</Text>
       <TextInput
         accessibilityLabel="Email"

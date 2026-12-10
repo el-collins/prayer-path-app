@@ -15,9 +15,13 @@ import { useEffect, useState } from "react";
 export {
   createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
   initializeAuth,
   onIdTokenChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
   sendEmailVerification,
   signOut,
 } from "firebase/auth";
@@ -94,6 +98,13 @@ export function authErrorMessage(error: unknown): string {
       return "The email or password is incorrect.";
     case "auth/user-disabled":
       return "This account is unavailable. Contact the administrator.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Sign-in was cancelled.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the sign-in popup. Allow popups and try again.";
+    case "auth/account-exists-with-different-credential":
+      return "An account already exists with this email using a different sign-in method.";
     default:
       return "Sign-in is unavailable. Please try again later.";
   }

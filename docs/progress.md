@@ -13,7 +13,7 @@ checks listed in each phase report. No production release has been deployed.
 | 5 — Programme batches    | Planning/plan table split from generation, durable batches, lease/retry, progress APIs and member UI   | Backend/client tests pass; live PostgreSQL/Redis/worker and device UI acceptance pending |
 | 6 — AI/hybrid programmes | AI-assisted/hybrid generation, adapter pair (json_http/ollama), provenance, labels, usage tracking     | Backend/client tests pass; no live AI provider test, device UI acceptance pending |
 | 7 — Export/history       | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                    | Backend/client tests pass; no live worker/R2 test, device UI acceptance pending |
-| 8 — Release              | Docker healthchecks (backend/admin/PWA), base64 Firebase credential support, rate limiting, request logging | Docker build-test, Coolify deploy (user is deploying directly and will report errors), security, monitoring, backups, PWA/APK verification |
+| 8 — Release              | Docker healthchecks (backend/admin/PWA), base64 Firebase credential support, rate limiting, request logging, 2 Coolify-deploy Dockerfile bugs fixed, Google sign-in (web) | Live Coolify deploy still in progress (user reporting errors as they appear), security, monitoring, backups, PWA/APK verification, Google sign-in not yet exercised live |
 
 Remaining cross-phase administration: user/role management UI, full dashboard
 metrics, operational job/audit views, settings and content retention. Offline
@@ -23,16 +23,26 @@ Current local evidence: full backend run passed 112 tests with four infrastructu
 skips; new coverage since Phase 7 includes `test_identity.py` (3 tests, for the
 new base64-fallback Firebase credential parsing) and `test_rate_limit.py`
 (2 tests, proving the new in-memory limiter is a no-op by default and
-enforces correctly once enabled). All 26 JavaScript tests passed. Backend
-Ruff and mypy (40 source files), shared API client TypeScript, SQLite
-migration round trips passed. `npm run typecheck`
+enforces correctly once enabled). All 26 JavaScript tests passed (unchanged —
+Google sign-in has no automated coverage, since it needs a live Firebase
+project and a real browser). Backend Ruff and mypy (40 source files), shared
+API client TypeScript, SQLite migration round trips passed. `npm run typecheck`
 (admin/mobile/api-client/auth), `npm run build:admin`, `npm run build:pwa` and
 `npm test` all pass. `npm run lint` surfaces the same two pre-existing,
 unrelated findings as before (`apps/mobile/metro.config.cjs`,
 `apps/mobile/tests/secure-storage.test.mjs`). Docker Desktop's engine was not
 running this session, so live PostgreSQL/Redis/worker, R2, a real AI provider
 and device/browser UI acceptance remain pending; the user is deploying the
-current images to Coolify directly and will report back any errors.
+current images to Coolify directly and reporting back errors as they appear —
+two real bugs (a nested-`node_modules` admin Dockerfile copy, and an
+IPv6/`localhost` healthcheck failure on Alpine) were found and fixed this way,
+neither reproducible without an actual deploy.
+
+Google sign-in (`packages/auth`, admin's `sign-in-form.tsx`, the PWA's
+`auth-form.tsx`) is web-only, added alongside the existing email/password
+form per the user's choice — see [Phase 8](phase-8.md) for the popup-vs-
+redirect split between admin and the PWA, and why. No native Android/iOS
+support exists; that needs a separate OAuth client per platform.
 
 Export rendering uses two new pure-Python dependencies, `reportlab` (PDF) and
 `python-docx` (DOCX) — both pip-installable with no system binary, unlike
