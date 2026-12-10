@@ -11,7 +11,7 @@ import urllib.request
 
 def api_healthy() -> bool:
     try:
-        with urllib.request.urlopen("http://localhost:8000/api/v1/health", timeout=3):
+        with urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=3):
             return True
     except Exception:
         return False
