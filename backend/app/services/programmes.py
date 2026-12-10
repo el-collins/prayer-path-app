@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -20,6 +20,7 @@ from app.models import (
     Programme,
     ProgrammeBatch,
     ProgrammeDay,
+    ProgrammeExport,
     ProgrammePlanPrayer,
     ProgrammePrayer,
     SourceDocument,
@@ -27,6 +28,7 @@ from app.models import (
     User,
 )
 from app.schemas.programmes import ProgrammeCreate
+from app.services.export_render import DayExport, render_docx, render_pdf
 from app.services.generation.generator import (
     PROMPT_VERSION,
     GenerationContext,
@@ -34,10 +36,12 @@ from app.services.generation.generator import (
     PrayerGenerator,
     get_generator,
 )
+from app.services.storage import DocumentStorage, get_document_storage
 
 logger = logging.getLogger(__name__)
 
 BATCH_LEASE_MINUTES = 10
+EXPORT_LEASE_MINUTES = 10
 
 
 @dataclass(frozen=True)
@@ -479,6 +483,7 @@ def run_batch(engine: Engine, settings: Settings, batch_id: uuid.UUID, token: uu
         # Built once per batch run, and only when a day actually needs it, so an
         # original-compilation programme never requires AI configuration at all.
         generator = get_generator(settings) if mode != "original" else None
+        materialized_any = False
         for day_number in range(start_day, end_day + 1):
             with Session(engine) as db:
                 batch = owned_batch(db, batch_id, token)
@@ -514,12 +519,17 @@ def run_batch(engine: Engine, settings: Settings, batch_id: uuid.UUID, token: uu
                 batch.ai_usage = merge_usage(batch.ai_usage, usage)
                 day.generation_status, day.error_message = "ready", None
                 batch.lease_until = datetime.now(UTC) + timedelta(minutes=BATCH_LEASE_MINUTES)
+                materialized_any = True
                 db.commit()
         with Session(engine) as db:
             batch = owned_batch(db, batch_id, token)
             if batch is None:
                 return
             batch.status, batch.lease_until = "completed", None
+            if materialized_any:
+                programme = db.get(Programme, programme_id)
+                if programme is not None:
+                    programme.content_version += 1
             db.commit()
     except Exception as error:
         logger.error(
@@ -532,3 +542,229 @@ def run_batch(engine: Engine, settings: Settings, batch_id: uuid.UUID, token: uu
             if batch is not None and batch.run_token == token:
                 message = "Generation failed. Retry this batch."
                 mark_batch_failed(db, batch, message)
+
+
+def validate_export_scope(
+    programme: Programme, scope: str, selected_days: list[int] | None
+) -> None:
+    if scope == "selected_days":
+        if not selected_days:
+            raise HTTPException(422, "Select at least one day to export.")
+        invalid = [day for day in selected_days if day < 1 or day > programme.total_days]
+        if invalid:
+            raise HTTPException(422, "Selected days must exist in this programme.")
+    elif selected_days:
+        raise HTTPException(422, "Selected days only apply to a selected-days export.")
+
+
+def lease_active_export(export: ProgrammeExport) -> bool:
+    return bool(export.lease_until and utc(export.lease_until) > datetime.now(UTC))
+
+
+def ready_day_numbers(db: Session, programme_id: uuid.UUID) -> list[int]:
+    return list(
+        db.scalars(
+            select(ProgrammeDay.day_number)
+            .where(ProgrammeDay.programme_id == programme_id)
+            .where(ProgrammeDay.generation_status == "ready")
+            .order_by(ProgrammeDay.day_number)
+        )
+    )
+
+
+def resolve_export_days(
+    db: Session, programme: Programme, scope: str, selected_days: list[int] | None
+) -> tuple[list[int], str | None]:
+    ready = set(ready_day_numbers(db, programme.id))
+    requested = (
+        list(range(1, programme.total_days + 1)) if scope == "full" else sorted(selected_days or [])
+    )
+    included = [day for day in requested if day in ready]
+    note = None
+    if len(included) < len(requested):
+        note = "This export contains only the days that were ready when it was generated."
+    return included, note
+
+
+def find_reusable_export(
+    db: Session, programme: Programme, format: str, scope: str, selected_days: list[int] | None
+) -> ProgrammeExport | None:
+    normalized = sorted(selected_days) if selected_days else None
+    for export in db.scalars(
+        select(ProgrammeExport)
+        .where(ProgrammeExport.programme_id == programme.id)
+        .where(ProgrammeExport.format == format)
+        .where(ProgrammeExport.scope == scope)
+        .where(ProgrammeExport.status == "completed")
+        .where(ProgrammeExport.content_version == programme.content_version)
+        .order_by(ProgrammeExport.created_at.desc())
+    ):
+        if (sorted(export.selected_days) if export.selected_days else None) == normalized:
+            return export
+    return None
+
+
+def queue_export(
+    db: Session,
+    programme: Programme,
+    format: str,
+    scope: str,
+    selected_days: list[int] | None,
+    requested_by: uuid.UUID,
+) -> tuple[ProgrammeExport, uuid.UUID | None]:
+    validate_export_scope(programme, scope, selected_days)
+    # Serialize concurrent export requests for the same programme.
+    db.scalar(select(Programme).where(Programme.id == programme.id).with_for_update())
+    reusable = find_reusable_export(db, programme, format, scope, selected_days)
+    if reusable is not None:
+        return reusable, None
+    token = uuid.uuid4()
+    export = ProgrammeExport(
+        programme_id=programme.id,
+        requested_by=requested_by,
+        format=format,
+        scope=scope,
+        selected_days=sorted(selected_days) if selected_days else None,
+        content_version=programme.content_version,
+        status="queued",
+        run_token=token,
+        lease_until=datetime.now(UTC) + timedelta(minutes=EXPORT_LEASE_MINUTES),
+    )
+    db.add(export)
+    db.commit()
+    db.refresh(export)
+    return export, token
+
+
+def owned_export(db: Session, export_id: uuid.UUID, token: uuid.UUID) -> ProgrammeExport | None:
+    export = db.scalar(
+        select(ProgrammeExport).where(ProgrammeExport.id == export_id).with_for_update()
+    )
+    return export if export and export.run_token == token and export.status == "running" else None
+
+
+def mark_export_failed(db: Session, export: ProgrammeExport, message: str) -> None:
+    export.status, export.lease_until, export.error_message = "failed", None, message
+    db.commit()
+
+
+def retry_export(
+    db: Session, programme: Programme, export_id: uuid.UUID, requested_by: uuid.UUID
+) -> tuple[ProgrammeExport, uuid.UUID | None]:
+    db.scalar(select(Programme).where(Programme.id == programme.id).with_for_update())
+    export = db.scalar(
+        select(ProgrammeExport)
+        .where(ProgrammeExport.id == export_id, ProgrammeExport.programme_id == programme.id)
+        .with_for_update()
+    )
+    if export is None:
+        raise HTTPException(404, "Export not found.")
+    if export.status == "queued" or (export.status == "running" and lease_active_export(export)):
+        return export, None
+    if export.status == "completed":
+        raise HTTPException(409, "This export already completed.")
+    token = uuid.uuid4()
+    export.status, export.run_token, export.error_message = "queued", token, None
+    export.lease_until = datetime.now(UTC) + timedelta(minutes=EXPORT_LEASE_MINUTES)
+    export.requested_by = requested_by
+    db.commit()
+    db.refresh(export)
+    return export, token
+
+
+def run_export(
+    engine: Engine,
+    settings: Settings,
+    export_id: uuid.UUID,
+    token: uuid.UUID,
+    storage: DocumentStorage | None = None,
+) -> None:
+    with Session(engine) as db:
+        export = db.scalar(
+            select(ProgrammeExport).where(ProgrammeExport.id == export_id).with_for_update()
+        )
+        if not export or export.status != "queued" or export.run_token != token:
+            return
+        export.status = "running"
+        export.attempt_count += 1
+        export.lease_until = datetime.now(UTC) + timedelta(minutes=EXPORT_LEASE_MINUTES)
+        programme_id = export.programme_id
+        db.commit()
+    try:
+        with Session(engine) as db:
+            export = owned_export(db, export_id, token)
+            if export is None:
+                return
+            programme = db.get(Programme, programme_id)
+            if programme is None:
+                return
+            included, note = resolve_export_days(db, programme, export.scope, export.selected_days)
+            if not included:
+                mark_export_failed(
+                    db,
+                    export,
+                    "No requested days have been generated yet. Retry once more are ready.",
+                )
+                return
+            days: list[DayExport] = []
+            for day in db.scalars(
+                select(ProgrammeDay)
+                .where(ProgrammeDay.programme_id == programme_id)
+                .where(ProgrammeDay.day_number.in_(included))
+                .order_by(ProgrammeDay.day_number)
+            ):
+                prayers = list(
+                    db.scalars(
+                        select(ProgrammePrayer)
+                        .where(ProgrammePrayer.day_id == day.id)
+                        .order_by(ProgrammePrayer.position)
+                    )
+                )
+                days.append((day, prayers))
+            data = (
+                render_pdf(programme, days, note)
+                if export.format == "pdf"
+                else render_docx(programme, days, note)
+            )
+            content_type = (
+                "application/pdf"
+                if export.format == "pdf"
+                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            )
+            key = f"programme-exports/{programme_id}/{export_id}.{export.format}"
+            storage = storage or get_document_storage(settings)
+            storage.upload_bytes(key, data, content_type)
+            export.r2_object_key = key
+            export.file_size = len(data)
+            export.status, export.lease_until = "completed", None
+            db.commit()
+    except Exception as error:
+        logger.error(
+            "programme_export_failed export_id=%s error_type=%s", export_id, type(error).__name__
+        )
+        with Session(engine) as db:
+            export = db.scalar(
+                select(ProgrammeExport).where(ProgrammeExport.id == export_id).with_for_update()
+            )
+            if export is not None and export.run_token == token:
+                mark_export_failed(db, export, "Export generation failed. Retry this export.")
+
+
+def set_archived(db: Session, programme: Programme, archived: bool) -> Programme:
+    programme.archived_at = datetime.now(UTC) if archived else None
+    db.commit()
+    db.refresh(programme)
+    return programme
+
+
+def delete_programme(db: Session, programme: Programme) -> None:
+    # Deletes only this programme's own rows. Source prayer points and source
+    # documents are owned by guides, never by a programme, so they are untouched.
+    programme_id = programme.id
+    db.execute(delete(ProgrammePrayer).where(ProgrammePrayer.programme_id == programme_id))
+    db.execute(delete(ProgrammePlanPrayer).where(ProgrammePlanPrayer.programme_id == programme_id))
+    db.execute(delete(ProgrammeExport).where(ProgrammeExport.programme_id == programme_id))
+    db.execute(delete(ProgrammeBatch).where(ProgrammeBatch.programme_id == programme_id))
+    db.execute(delete(ProgrammeDay).where(ProgrammeDay.programme_id == programme_id))
+    db.delete(programme)
+    db.commit()

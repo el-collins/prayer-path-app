@@ -23,6 +23,7 @@ class DocumentStorage(Protocol):
     def upload_url(self, key: str, size: int) -> str: ...
     def promote_pdf(self, staging: str, destination: str, size: int) -> None: ...
     def download_url(self, key: str, filename: str) -> str: ...
+    def upload_bytes(self, key: str, data: bytes, content_type: str) -> None: ...
 
 
 class R2Storage:
@@ -114,6 +115,18 @@ class R2Storage:
                 ) from None
             raise StorageUnavailable from None
         except BotoCoreError:
+            raise StorageUnavailable from None
+
+    def upload_bytes(self, key: str, data: bytes, content_type: str) -> None:
+        try:
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=data,
+                ContentType=content_type,
+                CacheControl="private, no-store",
+            )
+        except (BotoCoreError, ClientError):
             raise StorageUnavailable from None
 
     def download_url(self, key: str, filename: str) -> str:

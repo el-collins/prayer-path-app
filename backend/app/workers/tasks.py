@@ -3,7 +3,7 @@ import uuid
 from app.core.config import get_settings
 from app.db import get_engine
 from app.services.extraction.jobs import run_job
-from app.services.programmes import run_batch
+from app.services.programmes import run_batch, run_export
 from app.workers.celery_app import celery_app
 
 
@@ -52,3 +52,22 @@ celery_app.task(
     acks_late=True,
     reject_on_worker_lost=True,
 )(process_programme_batch)
+
+
+def process_programme_export(export_id: str, run_token: str) -> None:
+    settings = get_settings()
+    run_export(
+        get_engine(settings.database_url.get_secret_value()),
+        settings,
+        uuid.UUID(export_id),
+        uuid.UUID(run_token),
+    )
+
+
+celery_app.task(
+    name="prayerpath.process_programme_export",
+    soft_time_limit=300,
+    time_limit=360,
+    acks_late=True,
+    reject_on_worker_lost=True,
+)(process_programme_export)

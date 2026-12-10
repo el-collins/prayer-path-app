@@ -11,44 +11,51 @@ checks listed in each phase report. No production release has been deployed.
 | 3 — Extraction/review    | Page extraction, OCR fallback, durable jobs, adapter contract, manual/AI draft review, publication APIs | Real OCR, live worker/R2/Firebase, browser checks and chosen AI provider pending |
 | 4 — Original programmes  | Creation, random/balanced selection, immutable snapshots, overview, reader, completion                  | Backend/client tests pass; live database and member UI acceptance pending        |
 | 5 — Programme batches    | Planning/plan table split from generation, durable batches, lease/retry, progress APIs and member UI   | Backend/client tests pass; live PostgreSQL/Redis/worker and device UI acceptance pending |
-| 6 — AI/hybrid programmes | Not started                                                                                             | Provider-specific generation, hybrid allocation, labels, usage/versioning        |
-| 7 — Export/history       | Not started                                                                                             | PDF/DOCX, selected days, export storage, history/archive                         |
+| 6 — AI/hybrid programmes | AI-assisted/hybrid generation, adapter pair (json_http/ollama), provenance, labels, usage tracking     | Backend/client tests pass; no live AI provider test, device UI acceptance pending |
+| 7 — Export/history       | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                    | Backend/client tests pass; no live worker/R2 test, device UI acceptance pending |
 | 8 — Release              | Deployment Dockerfiles for admin/PWA (backend's already existed)                                        | `docker build`-test each image, Coolify deploy, security, rate limits, monitoring, backups, PWA/APK verification |
 
 Remaining cross-phase administration: user/role management UI, full dashboard
 metrics, operational job/audit views, settings and content retention. Offline
 programme reading and notifications are optional later enhancements.
 
-Current local evidence: full backend run passed 83 tests with four infrastructure/OCR
-skips; the programme suite alone passed 20 tests, covering batch creation, dispatch
-failure/retry recovery, duplicate delivery, partial mid-batch failure and resumption,
-stale-lease recovery, and multi-batch sequencing. All 21 JavaScript tests passed.
-Backend Ruff and mypy (35 source files), shared API client TypeScript, SQLite
-migration round trips (including the new batches/plan migration) and PostgreSQL
-offline migration SQL passed. `npm install` succeeded this session, refreshing
-`package-lock.json`; with it, member/admin/api-client/auth type checks, `npm run
-build:admin`, `npm run build:pwa` and `npm test` all pass. `npm run lint` now runs
-and surfaces two pre-existing, unrelated findings (`apps/mobile/metro.config.cjs`,
+Current local evidence: full backend run passed 107 tests with four infrastructure/OCR
+skips; the programme suite passed 32 tests (including 7 new export/archive/delete
+cases) and a new `test_export_render.py` passed 2 tests exercising the PDF/DOCX
+renderers directly. All 26 JavaScript tests passed (2 new, covering export
+creation/listing/download and archive toggling). Backend Ruff and mypy (38
+source files), shared API client TypeScript, SQLite migration round trips
+(including the new 0008 programme-exports migration) passed. `npm run typecheck`
+(admin/mobile/api-client/auth), `npm run build:admin`, `npm run build:pwa` and
+`npm test` all pass. `npm run lint` surfaces the same two pre-existing,
+unrelated findings as before (`apps/mobile/metro.config.cjs`,
 `apps/mobile/tests/secure-storage.test.mjs`). Docker Desktop's engine was not
-running this session, so live PostgreSQL/Redis/worker and device/browser UI
-acceptance remain pending.
+running this session, so live PostgreSQL/Redis/worker, R2, a real AI provider
+and device/browser UI acceptance remain pending.
+
+Export rendering uses two new pure-Python dependencies, `reportlab` (PDF) and
+`python-docx` (DOCX) — both pip-installable with no system binary, unlike
+`ocrmypdf`'s Tesseract/Ghostscript requirement from Phase 3. Exported files are
+written to the existing R2 bucket via a new `upload_bytes` storage method and
+served back through the existing presigned-download method.
 
 A new `OllamaIdentifier` adapter (`backend/app/services/extraction/identifier.py`)
-lets `AI_PROVIDER=ollama` call a self-hosted Ollama server's native `/api/chat`
-with `x-api-key` auth, as an alternative to the `json_http` gateway contract;
-covered by a new test and the full suite above. `apps/admin/Dockerfile` and
-`apps/mobile/Dockerfile` (with `apps/mobile/nginx.conf`) now exist for
-production deployment, plus a root `.dockerignore`; see
-[deployment](deployment.md). Their underlying build steps (`next build` with
-`output:"standalone"`, `expo export --platform web`) passed locally, but the
-Dockerfiles themselves are untested — this session's Docker engine was
-unreachable.
+and matching `OllamaGenerator` (`backend/app/services/generation/generator.py`)
+let `AI_PROVIDER=ollama` call a self-hosted Ollama server's native `/api/chat`
+with `x-api-key` auth, as an alternative to the `json_http` gateway contract for
+both extraction and generation. `apps/admin/Dockerfile` and
+`apps/mobile/Dockerfile` (with `apps/mobile/nginx.conf`) exist for production
+deployment, plus a root `.dockerignore`; see [deployment](deployment.md). Their
+underlying build steps (`next build` with `output:"standalone"`, `expo export
+--platform web`) passed locally, but the Dockerfiles themselves are untested —
+this session's Docker engine was unreachable.
 
 Detailed reports: [Foundation](phase-0.md), [Accounts](phase-1.md),
 [Library](phase-2.md), [Extraction and review](phase-3.md),
-[Original programmes](phase-4.md), [Programme batches](phase-5.md).
+[Original programmes](phase-4.md), [Programme batches](phase-5.md),
+[AI/hybrid programmes](phase-6.md).
 Setup: [Firebase](firebase-setup.md), [R2](r2-setup.md),
 [PWA and APK distribution](pwa-and-apk.md), [Deployment](deployment.md).
 
 Continuation brief: [Claude handoff](claude-handoff.md) covers the current baseline,
-known blockers and the proposed Phase 5 implementation sequence.
+known blockers and the proposed Phase 7 implementation sequence.

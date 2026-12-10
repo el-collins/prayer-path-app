@@ -42,6 +42,8 @@ class ProgrammeRead(BaseModel):
     plan_version: int
     batch_size: int
     guide_snapshots: list[dict[str, str]]
+    content_version: int
+    archived_at: datetime | None
     created_at: datetime
 
 
@@ -109,3 +111,42 @@ class DayDetail(BaseModel):
 class CompletionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     completed: bool
+
+
+class ArchiveUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    archived: bool
+
+
+class ExportCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["pdf", "docx"]
+    scope: Literal["full", "selected_days"] = "full"
+    selected_days: list[int] | None = Field(default=None, max_length=30)
+
+    @model_validator(mode="after")
+    def scope_matches_selected_days(self) -> "ExportCreate":
+        if self.scope == "selected_days" and not self.selected_days:
+            raise ValueError("Select at least one day to export.")
+        if self.scope == "full" and self.selected_days:
+            raise ValueError("Selected days only apply to a selected-days export.")
+        return self
+
+
+class ExportRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    format: str
+    scope: str
+    selected_days: list[int] | None
+    content_version: int
+    status: str
+    error_message: str | None
+    file_size: int | None
+    created_at: datetime
+
+
+class ExportDownload(BaseModel):
+    export: ExportRead
+    download_url: str | None
+    note: str | None

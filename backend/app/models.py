@@ -202,6 +202,8 @@ class Programme(Timestamps, Base):
     guide_snapshots: Mapped[list[dict[str, str]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql")
     )
+    content_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ProgrammeDay(Timestamps, Base):
@@ -324,3 +326,32 @@ class ProgrammePrayer(Base):
     ai_provider: Mapped[str | None] = mapped_column(String(50))
     ai_model: Mapped[str | None] = mapped_column(String(100))
     prompt_version: Mapped[str | None] = mapped_column(String(50))
+
+
+class ProgrammeExport(Timestamps, Base):
+    __tablename__ = "programme_exports"
+    __table_args__ = (
+        CheckConstraint("format IN ('pdf', 'docx')", name="valid_export_format"),
+        CheckConstraint("scope IN ('full', 'selected_days')", name="valid_export_scope"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'completed', 'failed')",
+            name="valid_export_status",
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    programme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("programmes.id"), index=True)
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    format: Mapped[str] = mapped_column(String(10))
+    scope: Mapped[str] = mapped_column(String(20))
+    selected_days: Mapped[list[int] | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql")
+    )
+    content_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="queued", server_default="queued")
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    run_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    r2_object_key: Mapped[str | None] = mapped_column(String(500))
+    file_size: Mapped[int | None] = mapped_column(Integer)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

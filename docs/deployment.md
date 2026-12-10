@@ -32,10 +32,15 @@ docker build -f backend/Dockerfile backend
 Deploy **two** Coolify resources from this one image/Dockerfile:
 
 - **api**: default `CMD` (`uvicorn app.main:app --host 0.0.0.0 --port 8000`).
-  Health check: `GET /api/v1/health/ready`.
 - **worker**: override the start command to
   `celery -A app.workers.celery_app:celery_app worker --loglevel=info --concurrency=2 --hostname=worker@%h`
   (same flags the dev compose file already uses).
+
+The image carries a `HEALTHCHECK` (`healthcheck.py`): it tries the api's
+`/api/v1/health` liveness endpoint first, and falls back to
+`celery inspect ping` if that fails — so the same check works for both the
+api and worker resource without configuring anything extra in Coolify, which
+otherwise flags an application as "Running (no healthcheck)".
 
 Both need the same environment variables as `.env.example`'s backend section,
 pointed at production values: `DATABASE_URL`, `REDIS_URL`, Firebase service
@@ -71,7 +76,8 @@ Runtime environment: whatever `apps/admin` reads at request time (its
 Firebase session cookie handling, backend API base URL, etc.) — check
 `apps/admin/.env.local.example` if present, otherwise its `lib/` folder for
 the exact variable names, and set them as this resource's env vars. Exposes
-port 3000.
+port 3000. The image carries a `HEALTHCHECK` hitting its own unauthenticated
+`GET /api/health` route (`apps/admin/app/api/health/route.ts`).
 
 ## Member PWA
 
@@ -99,7 +105,8 @@ domain).
 `no-cache` on `/sw.js`, `/register-sw.js`, `/manifest.webmanifest` and
 `/index.html`, and the correct `application/manifest+json` content type.
 Exposes port 80 — put Coolify's own TLS/domain in front of it, same as any
-other resource.
+other resource. The image carries a `HEALTHCHECK` against `GET /healthz`
+(returns a plain `200 ok`, added to `nginx.conf` for this purpose).
 
 ## Ollama (AI adapter)
 

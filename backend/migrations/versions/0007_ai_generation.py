@@ -28,10 +28,12 @@ def upgrade() -> None:
     with op.batch_alter_table("programme_prayers") as batch:
         batch.alter_column("source_point_id", existing_type=sa.Uuid(), nullable=True)
         batch.alter_column("source_version", existing_type=sa.Integer(), nullable=True)
-        batch.add_column(
-            sa.Column(
-                "context_source_point_id", sa.Uuid(), sa.ForeignKey("source_prayer_points.id")
-            )
+        batch.add_column(sa.Column("context_source_point_id", sa.Uuid()))
+        batch.create_foreign_key(
+            "fk_programme_prayers_context_source_point_id",
+            "source_prayer_points",
+            ["context_source_point_id"],
+            ["id"],
         )
         batch.add_column(sa.Column("ai_provider", sa.String(50)))
         batch.add_column(sa.Column("ai_model", sa.String(100)))
@@ -55,6 +57,9 @@ def downgrade() -> None:
         batch.drop_column("prompt_version")
         batch.drop_column("ai_model")
         batch.drop_column("ai_provider")
+        batch.drop_constraint(
+            "fk_programme_prayers_context_source_point_id", type_="foreignkey"
+        )
         batch.drop_column("context_source_point_id")
         batch.alter_column("source_version", existing_type=sa.Integer(), nullable=False)
         batch.alter_column("source_point_id", existing_type=sa.Uuid(), nullable=False)

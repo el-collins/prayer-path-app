@@ -18,6 +18,8 @@ export type Programme = {
   plan_version: number;
   batch_size: number;
   guide_snapshots: { id: string; title: string }[];
+  content_version: number;
+  archived_at: string | null;
   created_at: string;
 };
 export type ProgrammeDay = {
@@ -67,6 +69,22 @@ export type ProgrammeOverview = {
   can_queue_next: boolean;
 };
 export type DayDetail = { day: ProgrammeDay; prayers: ProgrammePrayer[] };
+export type ProgrammeExport = {
+  id: string;
+  format: string;
+  scope: string;
+  selected_days: number[] | null;
+  content_version: number;
+  status: string;
+  error_message: string | null;
+  file_size: number | null;
+  created_at: string;
+};
+export type ExportDownload = {
+  export: ProgrammeExport;
+  download_url: string | null;
+  note: string | null;
+};
 export type ProgrammeSettings = {
   request_id: string;
   name: string;
@@ -83,6 +101,8 @@ const count = (data: unknown): data is number =>
   typeof data === "number" && Number.isInteger(data) && data >= 0;
 const strings = (data: unknown): data is string[] =>
   Array.isArray(data) && data.every((item) => typeof item === "string");
+const numbers = (data: unknown): data is number[] =>
+  Array.isArray(data) && data.every((item) => count(item));
 function programme(data: unknown): Programme {
   if (
     !record(data) ||
@@ -95,6 +115,8 @@ function programme(data: unknown): Programme {
     !["random", "balanced"].includes(String(data.distribution_strategy)) ||
     !count(data.plan_version) ||
     !count(data.batch_size) ||
+    !count(data.content_version) ||
+    (data.archived_at !== null && typeof data.archived_at !== "string") ||
     typeof data.created_at !== "string" ||
     !Array.isArray(data.guide_snapshots) ||
     !data.guide_snapshots.every(
@@ -155,6 +177,35 @@ function prayer(data: unknown): ProgrammePrayer {
     throw new Error("Unexpected prayer response.");
   return data as ProgrammePrayer;
 }
+function exportRecord(data: unknown): ProgrammeExport {
+  if (
+    !record(data) ||
+    typeof data.id !== "string" ||
+    !["pdf", "docx"].includes(String(data.format)) ||
+    !["full", "selected_days"].includes(String(data.scope)) ||
+    (data.selected_days !== null && !numbers(data.selected_days)) ||
+    !count(data.content_version) ||
+    !["queued", "running", "completed", "failed"].includes(String(data.status)) ||
+    (data.error_message !== null && typeof data.error_message !== "string") ||
+    (data.file_size !== null && !count(data.file_size)) ||
+    typeof data.created_at !== "string"
+  )
+    throw new Error("Unexpected export response.");
+  return data as ProgrammeExport;
+}
+function exportDownload(data: unknown): ExportDownload {
+  if (
+    !record(data) ||
+    (data.download_url !== null && typeof data.download_url !== "string") ||
+    (data.note !== null && typeof data.note !== "string")
+  )
+    throw new Error("Unexpected export download response.");
+  return {
+    export: exportRecord(data.export),
+    download_url: data.download_url as string | null,
+    note: data.note as string | null,
+  };
+}
 export function createProgrammeClient(
   baseUrl: string,
   getToken: () => Promise<string>,
@@ -195,7 +246,7 @@ export function createProgrammeClient(
         }
         throw new ApiError(response.status, message);
       }
-      return await response.json();
+      return response.status === 204 ? undefined : await response.json();
     } catch (error) {
       if (controller.signal.aborted)
         throw new Error(
@@ -308,6 +359,44 @@ export function createProgrammeClient(
           `/programmes/${encodeURIComponent(id)}/days/${number}/completion`,
           "PUT",
           { completed },
+        ),
+      ),
+    setArchived: async (id: string, archived: boolean): Promise<Programme> =>
+      programme(
+        await call(`/programmes/${encodeURIComponent(id)}/archive`, "PUT", {
+          archived,
+        }),
+      ),
+    remove: async (id: string): Promise<void> => {
+      await call(`/programmes/${encodeURIComponent(id)}`, "DELETE");
+    },
+    exports: async (id: string): Promise<ProgrammeExport[]> => {
+      const data = await call(`/programmes/${encodeURIComponent(id)}/exports`);
+      if (!Array.isArray(data)) throw new Error("Unexpected export list.");
+      return data.map(exportRecord);
+    },
+    createExport: async (
+      id: string,
+      options: {
+        format: "pdf" | "docx";
+        scope?: "full" | "selected_days";
+        selected_days?: number[];
+      },
+    ): Promise<ProgrammeExport> =>
+      exportRecord(
+        await call(`/programmes/${encodeURIComponent(id)}/exports`, "POST", options),
+      ),
+    retryExport: async (id: string, exportId: string): Promise<ProgrammeExport> =>
+      exportRecord(
+        await call(
+          `/programmes/${encodeURIComponent(id)}/exports/${encodeURIComponent(exportId)}/retry`,
+          "POST",
+        ),
+      ),
+    downloadExport: async (id: string, exportId: string): Promise<ExportDownload> =>
+      exportDownload(
+        await call(
+          `/programmes/${encodeURIComponent(id)}/exports/${encodeURIComponent(exportId)}`,
         ),
       ),
   };

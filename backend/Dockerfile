@@ -14,7 +14,10 @@ RUN uv sync --locked --no-dev
 COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY healthcheck.py ./
 RUN useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD ["python", "healthcheck.py"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

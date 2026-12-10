@@ -67,8 +67,9 @@ Updated: 2026-12-10. Implemented; live worker/PostgreSQL/Redis acceptance is pen
 ## Scope boundary
 
 Generation for `original` programmes is a plan-to-table copy, not an LLM call;
-Phase 6 (AI/hybrid generation) will replace `materialize_day`'s body for those
-modes while keeping the same batch/day state machine. Regeneration that
+[Phase 6](phase-6.md) (AI/hybrid generation) extends `materialize_day` for
+those modes while keeping the same batch/day state machine unchanged.
+Regeneration that
 *changes* already-ready content (Phase 9.5's "replace ready content with
 confirmation") is not implemented — only generation and retry of
 not-yet-`ready` days, which is all Phase 5 needs for original-source content
