@@ -65,7 +65,7 @@ export default async function Library({
         </section>
       ) : (
         <>
-          <section className="my-8 grid gap-6 md:grid-cols-2">
+          <section className="my-8 grid items-start gap-6 md:grid-cols-2">
             <details className="rounded-xl border p-5">
               <summary className="mb-4 cursor-pointer text-xl font-semibold">
                 Create a guide
@@ -145,7 +145,7 @@ export default async function Library({
               while keeping existing guide references. A category can only be
               permanently deleted once no guide still references it.
             </p>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid items-start gap-3 md:grid-cols-2">
               {result.data.categories.map((category) => (
                 <details
                   key={category.id}
