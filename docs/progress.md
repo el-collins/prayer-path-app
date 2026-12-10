@@ -13,13 +13,13 @@ checks listed in each phase report. No production release has been deployed.
 | 5 — Programme batches    | Planning/plan table split from generation, durable batches, lease/retry, progress APIs and member UI   | Backend/client tests pass; live PostgreSQL/Redis/worker and device UI acceptance pending |
 | 6 — AI/hybrid programmes | AI-assisted/hybrid generation, adapter pair (json_http/ollama), provenance, labels, usage tracking     | Backend/client tests pass; no live AI provider test, device UI acceptance pending |
 | 7 — Export/history       | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                    | Backend/client tests pass; no live worker/R2 test, device UI acceptance pending |
-| 8 — Release              | Docker healthchecks, base64 Firebase credential support, rate limiting, request logging, Google sign-in (web, with icon), 5 real Coolify-deploy bugs found and fixed (2 by me, 3 directly by the user), category hard-delete, combined guide-create+upload UX, visible approved/total prayer counts, AI-extracted points now auto-approved (not one-by-one), identify now auto-chains after extract, a real stuck-Celery-worker production incident diagnosed and fixed (no worker resource deployed, then its healthcheck needed to be CMD-based not HTTP) | Confirming all 3 resources are fully up end-to-end, security, monitoring, backups, PWA/APK verification, Google sign-in not yet exercised live |
+| 8 — Release              | Docker healthchecks, base64 Firebase credential support, rate limiting, request logging, Google sign-in (web, with icon), 5 real Coolify-deploy bugs found and fixed (2 by me, 3 directly by the user), category hard-delete, combined guide-create+upload UX, visible approved/total prayer counts, AI-extracted points now auto-approved (not one-by-one), identify now auto-chains after extract, a real stuck-Celery-worker production incident diagnosed and fixed (no worker resource deployed, then its healthcheck needed to be CMD-based not HTTP, then a worker-healthcheck timeout/app-ref bug fixed in code), identification's literal-match check made whitespace-insensitive (self-hosted Ollama model reformats line breaks when quoting text, was failing real pages) | Confirming all 3 resources are fully up end-to-end, security, monitoring, backups, PWA/APK verification, Google sign-in not yet exercised live |
 
 Remaining cross-phase administration: user/role management UI, full dashboard
 metrics, operational job/audit views, settings and content retention. Offline
 programme reading and notifications are optional later enhancements.
 
-Current local evidence: full backend run passed 115 tests with four infrastructure/OCR
+Current local evidence: full backend run passed 116 tests with four infrastructure/OCR
 skips; new coverage since Phase 7 includes `test_identity.py` (3 tests, for the
 new base64-fallback Firebase credential parsing) and `test_rate_limit.py`
 (2 tests, proving the new in-memory limiter is a no-op by default and

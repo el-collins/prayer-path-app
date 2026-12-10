@@ -99,6 +99,14 @@ def test_identification_rejects_hallucinated_text_references_and_duplicates():
     assert validate_identification(identification(), TEXT).items[0].source_text == TEXT
     with pytest.raises(ExtractionError, match="absent"):
         validate_identification(identification("Invented prayer"), TEXT)
+
+
+def test_identification_tolerates_whitespace_only_differences_from_small_models():
+    # Self-hosted/small models reliably collapse line breaks and run-together
+    # spacing when quoting text back, even though the words are unchanged.
+    wrapped_page = "Father, strengthen our\nour  community in   love and\nfaith. Acts 2:47"
+    reflowed_point = identification("Father, strengthen our our community in love and faith.")
+    assert validate_identification(reflowed_point, wrapped_page).items[0].source_text
     result = identification()
     result.items[0].scripture_references = ["John 3:16"]
     with pytest.raises(ExtractionError, match="scripture"):

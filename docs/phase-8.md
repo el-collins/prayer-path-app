@@ -187,12 +187,19 @@ still required.
     actually publish.
   - AI-identified prayer points are now approved automatically on creation
     instead of needing one-by-one admin approval — see the Phase 8 note in
-    [phase-3.md](phase-3.md#jobs-and-persistence) for the full rationale and
+    [phase-3.md](phase-3.md#implemented-in-the-requested-order) for the full rationale and
     what's unaffected (manually-added points still default to draft).
   - Identify now auto-chains right after Extract finishes (same note in
     phase-3.md), instead of needing a second manual click every time — only
     when an AI adapter is configured; otherwise it's a silent no-op and
     manual review keeps working exactly as before.
+  - Identification's literal-match check is now whitespace-insensitive —
+    found running real identification against a self-hosted Ollama model,
+    which reliably collapses a page's line breaks/spacing when quoting text
+    back (not inventing wording, just reformatting it), which previously
+    failed the whole page. See the Phase 8 note in
+    [phase-3.md](phase-3.md#implemented-in-the-requested-order) for detail;
+    nothing about the actual anti-hallucination guarantee changed.
 
 ## Scope boundary
 

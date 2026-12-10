@@ -16,7 +16,8 @@ AI calls were used.
 3. **Prayer identification:** typed provider interface and optional JSON HTTP
    gateway adapter. Response schemas limit point counts, text lengths and references.
    Source wording and scripture references must occur literally in the supplied
-   page; invented content and duplicate points are rejected. Pages are attributed
+   page (whitespace-insensitive since Phase 8 — see note below); invented
+   content and duplicate points are rejected. Pages are attributed
    by the backend, not trusted from AI output. Provider/model/prompt version,
    confidence, timestamp and job ID are recorded. AI-identified results are
    approved automatically on creation (changed in Phase 8 — see note below);
@@ -124,6 +125,22 @@ Phase 4 work.
 > works manually — it's needed to retry a failed/stalled identify job, or to
 > run it later if AI wasn't configured at extraction time — but an admin no
 > longer has to click it as a matter of routine.
+>
+> A third issue found running identification for real against a self-hosted
+> Ollama model: pages kept failing with "Identification contained text
+> absent from its source page" — the literal-match safety check in
+> `validate_identification()` (`backend/app/services/extraction/identifier.py`)
+> rejecting the model's output outright. The model wasn't inventing
+> wording — it was reliably collapsing the page's line breaks and
+> run-together spacing when asked to quote text back (a normal
+> tokenization/formatting quirk of small/self-hosted models, seen even at
+> `temperature: 0`), which broke a byte-exact substring match on
+> whitespace alone. The check is now whitespace-insensitive
+> (`normalize_whitespace()`): every word of a claimed prayer point must
+> still appear, in the same order, as a contiguous span of the actual page
+> — that part of the guarantee (no invented wording) is unchanged — but
+> differences in spaces/line breaks between the page and the model's quote
+> no longer fail a page that's otherwise faithful.
 
 ## Deferred AI provider selection
 

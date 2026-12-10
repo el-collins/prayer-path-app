@@ -29,17 +29,28 @@ class PrayerIdentifier(Protocol):
     def identify(self, text: str, page_number: int) -> Identification: ...
 
 
+def normalize_whitespace(value: str) -> str:
+    return " ".join(value.split())
+
+
 def validate_identification(result: Identification, text: str) -> Identification:
+    # Whitespace-insensitive: models (especially small/self-hosted ones served
+    # over Ollama) reliably collapse a page's line breaks and run-together
+    # spacing when asked to quote text back, even at temperature 0. That's a
+    # tokenization/formatting artifact, not invented content, so it shouldn't
+    # fail a page outright — but every actual word must still appear, in
+    # order, verbatim, as a contiguous span of the source page.
+    normalized_text = normalize_whitespace(text)
     seen = set()
     for item in result.items:
-        # Exact substrings preserve wording and line breaks. Pages are assigned by us.
-        if item.source_text not in text or not item.source_text.strip():
+        normalized_item = normalize_whitespace(item.source_text)
+        if normalized_item not in normalized_text or not normalized_item:
             raise ExtractionError("Identification contained text absent from its source page.")
-        if item.source_text in seen:
+        if normalized_item in seen:
             raise ExtractionError("Identification returned duplicate prayer points.")
-        seen.add(item.source_text)
+        seen.add(normalized_item)
         if any(
-            not reference.strip() or reference not in text
+            not reference.strip() or normalize_whitespace(reference) not in normalized_text
             for reference in item.scripture_references
         ):
             raise ExtractionError(
