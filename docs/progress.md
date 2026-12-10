@@ -13,25 +13,26 @@ checks listed in each phase report. No production release has been deployed.
 | 5 — Programme batches    | Planning/plan table split from generation, durable batches, lease/retry, progress APIs and member UI   | Backend/client tests pass; live PostgreSQL/Redis/worker and device UI acceptance pending |
 | 6 — AI/hybrid programmes | AI-assisted/hybrid generation, adapter pair (json_http/ollama), provenance, labels, usage tracking     | Backend/client tests pass; no live AI provider test, device UI acceptance pending |
 | 7 — Export/history       | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                    | Backend/client tests pass; no live worker/R2 test, device UI acceptance pending |
-| 8 — Release              | Deployment Dockerfiles for admin/PWA (backend's already existed)                                        | `docker build`-test each image, Coolify deploy, security, rate limits, monitoring, backups, PWA/APK verification |
+| 8 — Release              | Docker healthchecks (backend/admin/PWA), base64 Firebase credential support, rate limiting, request logging | Docker build-test, Coolify deploy (user is deploying directly and will report errors), security, monitoring, backups, PWA/APK verification |
 
 Remaining cross-phase administration: user/role management UI, full dashboard
 metrics, operational job/audit views, settings and content retention. Offline
 programme reading and notifications are optional later enhancements.
 
-Current local evidence: full backend run passed 107 tests with four infrastructure/OCR
-skips; the programme suite passed 32 tests (including 7 new export/archive/delete
-cases) and a new `test_export_render.py` passed 2 tests exercising the PDF/DOCX
-renderers directly. All 26 JavaScript tests passed (2 new, covering export
-creation/listing/download and archive toggling). Backend Ruff and mypy (38
-source files), shared API client TypeScript, SQLite migration round trips
-(including the new 0008 programme-exports migration) passed. `npm run typecheck`
+Current local evidence: full backend run passed 112 tests with four infrastructure/OCR
+skips; new coverage since Phase 7 includes `test_identity.py` (3 tests, for the
+new base64-fallback Firebase credential parsing) and `test_rate_limit.py`
+(2 tests, proving the new in-memory limiter is a no-op by default and
+enforces correctly once enabled). All 26 JavaScript tests passed. Backend
+Ruff and mypy (40 source files), shared API client TypeScript, SQLite
+migration round trips passed. `npm run typecheck`
 (admin/mobile/api-client/auth), `npm run build:admin`, `npm run build:pwa` and
 `npm test` all pass. `npm run lint` surfaces the same two pre-existing,
 unrelated findings as before (`apps/mobile/metro.config.cjs`,
 `apps/mobile/tests/secure-storage.test.mjs`). Docker Desktop's engine was not
 running this session, so live PostgreSQL/Redis/worker, R2, a real AI provider
-and device/browser UI acceptance remain pending.
+and device/browser UI acceptance remain pending; the user is deploying the
+current images to Coolify directly and will report back any errors.
 
 Export rendering uses two new pure-Python dependencies, `reportlab` (PDF) and
 `python-docx` (DOCX) — both pip-installable with no system binary, unlike
@@ -53,9 +54,10 @@ this session's Docker engine was unreachable.
 Detailed reports: [Foundation](phase-0.md), [Accounts](phase-1.md),
 [Library](phase-2.md), [Extraction and review](phase-3.md),
 [Original programmes](phase-4.md), [Programme batches](phase-5.md),
-[AI/hybrid programmes](phase-6.md).
+[AI/hybrid programmes](phase-6.md), [Export and history](phase-7.md),
+[Release hardening](phase-8.md).
 Setup: [Firebase](firebase-setup.md), [R2](r2-setup.md),
 [PWA and APK distribution](pwa-and-apk.md), [Deployment](deployment.md).
 
 Continuation brief: [Claude handoff](claude-handoff.md) covers the current baseline,
-known blockers and the proposed Phase 7 implementation sequence.
+known blockers and the rest of Phase 8's remaining work.

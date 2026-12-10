@@ -56,6 +56,12 @@ root `.env` to the compact JSON wrapped in **single quotes**, preserving JSON's
 escaped newlines. This variable is loaded only by backend services. Leave it blank
 when using host Application Default Credentials.
 
+A platform whose env var UI mangles multiline/quote-heavy values (Coolify's,
+for example) can instead be given the **base64** encoding of the same JSON —
+`base64 -w0 service-account.json` — and the backend accepts either form
+automatically (`app/services/identity.py`'s `parse_service_account` tries raw
+JSON first, then falls back to base64-decoding).
+
 Never put this JSON in a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` variable. The repository
 ignores `.env` files. Do not commit the downloaded JSON file either.
 

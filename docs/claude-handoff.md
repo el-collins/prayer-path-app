@@ -4,16 +4,19 @@ Prepared: 2026-12-10. This is a continuation brief, not a production-readiness c
 
 ## Start here
 
-1. Read [progress.md](progress.md), [Phase 7](phase-7.md), and sections 9, 10, 11,
+1. Read [progress.md](progress.md), [Phase 8](phase-8.md), and sections 9, 10, 11,
    12 and 13.3 of [PROJECT.md](../PROJECT.md). The blueprint describes the target
    product; phase reports distinguish implemented behavior from remaining work.
-2. Inspect the current working tree before editing. `main` still has no commits;
-   the project files are tracked only on disk, not in git. Preserve these files;
-   a clean `git diff` does not establish that there are no changes.
-3. Continue with **Phase 8: release** (PROJECT.md's release/hardening concerns),
-   building on everything through Phase 7. Deployment Dockerfiles exist
-   (`apps/admin/Dockerfile`, `apps/mobile/Dockerfile`) but are un-build-tested;
-   no security hardening, rate limiting, monitoring or backup strategy exists yet.
+2. Inspect the current working tree before editing — and run `git status`/
+   `git log` first: `main` now has real commits and a remote
+   (`github.com/el-collins/prayer-path-app`), unlike earlier phases.
+3. Continue **Phase 8: release** (PROJECT.md's release/hardening concerns).
+   Docker healthchecks, base64 Firebase credential support, basic rate
+   limiting and request logging are done (see [Phase 8](phase-8.md)); the
+   user is deploying directly to Coolify and will report back any errors —
+   check for a reply before assuming anything is broken. Still open:
+   monitoring/alerting, a documented backup strategy, and PWA/APK device
+   acceptance.
 4. After each completed increment, update `docs/progress.md` and the relevant
    phase report with implementation, actual check results, skipped checks and
    remaining acceptance work. The user explicitly requested ongoing progress updates.
@@ -59,6 +62,25 @@ commands on separate lines; the user's shell may not support `&&`.
 | Programme batches   | Plan/generation split, durable batch jobs, lease/retry, progress APIs, member progress UI                        | [Phase 5](phase-5.md)                                      |
 | AI/hybrid programmes | AI-assisted/hybrid generation, json_http/ollama adapters, provenance labels, usage tracking                      | [Phase 6](phase-6.md)                                      |
 | Export and history   | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                              | [Phase 7](phase-7.md)                                      |
+| Release hardening    | Docker healthchecks, base64 Firebase credentials, rate limiting, request logging                                  | [Phase 8](phase-8.md)                                      |
+
+### Phase 8 boundary (in progress)
+
+Rate limiting is a small dependency-free in-memory limiter
+(`app/core/rate_limit.py`), not `slowapi` — that library's route
+auto-detection doesn't recognize this FastAPI version's included-router
+wrapper and silently rate-limited nothing; see [Phase 8](phase-8.md) for the
+full story. It is per-process/per-IP/fixed-window, off by default
+(`RATE_LIMIT_ENABLED=false`), and not distributed across multiple instances.
+Request logging is a single `key=value`-style line per request (method,
+path, status, duration_ms), matching the existing service-layer logging
+convention. Firebase's `FIREBASE_SERVICE_ACCOUNT_JSON` now accepts base64 as
+well as raw JSON (`parse_service_account` in `identity.py`) — found because
+the user's own Coolify deploy used `base64 -w0` to avoid its env-var UI
+mangling the raw value. Docker healthchecks were added to all three images
+after Coolify reported "Running (no healthcheck)" on a real deploy. No
+monitoring/alerting, backup strategy, or PWA/APK device acceptance exists
+yet.
 
 ### Phase 7 boundary
 
@@ -101,19 +123,19 @@ Separately this session, deployment groundwork was added ahead of Phase 8:
 `.dockerignore`) exist but are un-build-tested (no local Docker engine); see
 [deployment.md](deployment.md).
 
-## Next increment: Phase 8
+## Next increment: rest of Phase 8
 
-No release-hardening code exists yet: no rate limiting, no monitoring/alerting,
-no backup strategy, and the new admin/PWA Dockerfiles have never been
-`docker build`-tested (Docker Desktop's engine was unreachable all session —
-recheck first). Likely shape: get the Docker engine working and actually build
-all three images (`backend/Dockerfile` ×2 start commands, `apps/admin/Dockerfile`,
-`apps/mobile/Dockerfile`), then follow `docs/deployment.md` to stand the stack
-up on Coolify against real Postgres/Redis/R2/Firebase; add basic API rate
-limiting and request logging; decide and document a Postgres backup approach;
-then PWA install and Android APK distribution acceptance (`docs/pwa-and-apk.md`
-already exists as a starting point — verify its instructions still match the
-current build).
+Rate limiting, request logging, Docker healthchecks and the base64 Firebase
+credential fix are done (see [Phase 8](phase-8.md)). The user is deploying
+the current images to Coolify directly — check whether they've reported
+errors before doing more deploy-adjacent guesswork. Still open: monitoring/
+alerting (no code exists), a documented Postgres backup approach (no code,
+just a decision + doc), and PWA install / Android APK distribution
+acceptance (`docs/pwa-and-apk.md` already exists as a starting point —
+verify its instructions still match the current build). A Redis-backed,
+multi-instance rate limiter is a reasonable follow-up once/if the deployment
+scales past one api container, but is not needed for the single-instance
+deployment this phase targets.
 
 ## Code entry points
 
@@ -147,23 +169,27 @@ current build).
   generate-next, mode summary, export/archive/delete), `programme-reader.tsx`
   (original/AI labeling), `member-account.tsx`.
 - Deployment: `apps/admin/Dockerfile`, `apps/mobile/Dockerfile` +
-  `nginx.conf`, root `.dockerignore`, `docs/deployment.md`.
+  `nginx.conf`, root `.dockerignore`, `docs/deployment.md`,
+  `backend/healthcheck.py`, `apps/admin/app/api/health/route.ts`.
+- Release hardening: `app/core/rate_limit.py` (`RateLimiter`),
+  `app/core/logging.py` (`configure_logging`), both wired into
+  `app/main.py`'s `create_app`; `app/services/identity.py`'s
+  `parse_service_account` (base64 fallback).
 - Tests: `backend/tests/test_programmes.py`, `backend/tests/test_generation.py`,
   `backend/tests/test_export_render.py`, `backend/tests/test_migrations.py`,
+  `backend/tests/test_identity.py`, `backend/tests/test_rate_limit.py`,
   `packages/api-client/tests/programmes.test.mjs`.
 
 ## Verified baseline and blockers
 
-The last full backend run passed **107 tests, with 4 skipped**; the programme
-suite passed **32 tests** (including 7 new export/archive/delete cases: full
-export completion and content-version reuse, DOCX render and presigned
-download, selected-days validation, partial-readiness note, clean failure
-with zero ready days, a second batch invalidating a cached export, and
-archive/delete) and a new `test_export_render.py` passed **2 tests** exercising
-the PDF/DOCX renderers directly. All **26 JavaScript tests** passed. Backend
-Ruff, backend mypy (38 source files), shared API-client TypeScript, and
-SQLite migration upgrade/downgrade and model metadata comparison (including
-the new 0008 migration) all passed.
+The last full backend run passed **112 tests, with 4 skipped**; since Phase 7
+this added `test_identity.py` (**3 tests**: raw-JSON, base64-encoded, and
+rejected-garbage Firebase credential parsing) and `test_rate_limit.py`
+(**2 tests**: disabled-by-default allows many requests; enabled with a 3/minute
+limit returns exactly 3×200 then 2×429 across 5 requests). All **26 JavaScript
+tests** passed (unchanged this stretch). Backend Ruff, backend mypy
+(40 source files), shared API-client TypeScript, and SQLite migration
+upgrade/downgrade and model metadata comparison all passed.
 
 `npm run typecheck` passes for every workspace, `npm run build:admin` and
 `npm run build:pwa` both succeed, and `npm test` passes. `npm run lint` runs
@@ -189,13 +215,18 @@ Still pending:
 - No real export has been rendered and uploaded to R2 — only mocked storage
   in tests. The presigned download URL flow is also unverified live.
 - Real Firebase sign-in, R2 upload/privacy/CORS and end-to-end review/publication
-  still need live acceptance. No production deployment has been performed.
+  still need live acceptance. The user is deploying the current images to
+  Coolify directly and will report back any errors — check for that before
+  assuming the deployment is still blocked.
 - Local Tesseract was absent; real OCR test was skipped. Docker/CI configuration
   includes OCR dependencies, but that is not evidence of a successful live run.
 - The two pre-existing ESLint findings above are unresolved.
 - Device/browser acceptance of the programme progress/retry/generate-next UI,
   the generation-mode picker/AI labeling, and the new export/archive/delete
   buttons is unverified; only automated client tests ran.
+- The new rate limiter is in-memory/single-process and has not been observed
+  under real multi-container load; no monitoring/alerting or backup strategy
+  exists yet.
 
 ## Useful verification commands
 
@@ -221,8 +252,8 @@ linked Firebase/R2 guides. Do not copy private env contents into reports.
 
 ## Later backlog
 
-After Phase 7: remaining admin user/role/settings/job/audit screens, and
-release hardening (rate limits, monitoring, backups, deployment and PWA/APK
-acceptance — deployment Dockerfiles exist but are untested; see
-[deployment.md](deployment.md)). Use the progress tracker for the maintained
-backlog; update this handoff if the starting point changes materially.
+Remaining in Phase 8: monitoring/alerting, a documented backup strategy, and
+PWA/APK device acceptance. Beyond Phase 8: remaining admin
+user/role/settings/job/audit screens. Use the progress tracker for the
+maintained backlog; update this handoff if the starting point changes
+materially.

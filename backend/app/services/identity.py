@@ -1,3 +1,5 @@
+import base64
+import binascii
 import json
 import os
 from dataclasses import dataclass
@@ -35,6 +37,22 @@ class IdentityVerifier(Protocol):
 _initialization_lock = Lock()
 
 
+def parse_service_account(raw: str) -> dict[str, str]:
+    # Coolify and similar UIs can mangle a raw multiline JSON env value, so a
+    # base64-encoded one (e.g. `base64 -w0`) is accepted as a fallback.
+    try:
+        return dict(json.loads(raw))
+    except ValueError:
+        pass
+    try:
+        decoded = base64.b64decode(raw, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError) as error:
+        raise ValueError(
+            "FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor base64-encoded JSON."
+        ) from error
+    return dict(json.loads(decoded))
+
+
 @lru_cache
 def firebase_app(project_id: str, service_account: str) -> firebase_admin.App:
     if not project_id or os.getenv("FIREBASE_AUTH_EMULATOR_HOST"):
@@ -42,7 +60,7 @@ def firebase_app(project_id: str, service_account: str) -> firebase_admin.App:
         raise IdentityUnavailable
     try:
         credential = (
-            credentials.Certificate(json.loads(service_account))
+            credentials.Certificate(parse_service_account(service_account))
             if service_account
             else credentials.ApplicationDefault()
         )

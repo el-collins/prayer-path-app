@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_api_key: SecretStr = SecretStr("")
     ai_extraction_endpoint: str = ""
+    log_level: str = "INFO"
+    rate_limit_enabled: bool = False
+    rate_limit_per_minute: int = Field(default=120, ge=1)
 
     @field_validator("api_v1_prefix")
     @classmethod
