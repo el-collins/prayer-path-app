@@ -2,7 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { ApiError } from "@prayerpath/api-client/accounts";
 import { serverApi, SESSION_COOKIE } from "@/lib/session";
 function sameOrigin(request: NextRequest) {
-  return request.headers.get("origin") === request.nextUrl.origin;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+
+  const allowed = process.env.ADMIN_ORIGIN;
+  if (allowed) return origin === allowed;
+
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const proto =
+    request.headers.get("x-forwarded-proto") ??
+    request.nextUrl.protocol.replace(":", "");
+  return origin === `${proto}://${host}`;
 }
 const cookieOptions = {
   httpOnly: true,
