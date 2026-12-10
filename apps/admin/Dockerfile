@@ -11,7 +11,11 @@ RUN npm ci
 
 FROM node:24-alpine AS builder
 WORKDIR /repo
-COPY --from=deps /repo/node_modules ./node_modules
+# Copy the whole deps image, not just /repo/node_modules: npm nests a
+# workspace-local node_modules (e.g. apps/admin/node_modules/tailwindcss)
+# whenever a workspace's dependency version conflicts with what's hoisted
+# to the root, and a root-only copy silently drops those nested copies.
+COPY --from=deps /repo ./
 COPY . .
 RUN npm run build --workspace @prayerpath/admin
 
