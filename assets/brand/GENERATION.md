@@ -1,0 +1,15 @@
+# PrayerPath logo generation
+
+Generated with the built-in image generation tool on 2026-12-08. The selected logo is `prayerpath-logo.png`; the app-icon variant is `prayerpath-icon.png`. These are raster PNG assets, not editable vector source files.
+
+## Initial direction
+
+Use case: logo-brand. Asset type: primary logo for PrayerPath, a free Christian prayer programme app for mobile and PWA. Create one finished, original, polished logo on a genuinely transparent background. Design a distinctive minimal emblem in which a gently ascending path, formed by clean negative space between two softly curved geometric forms, leads toward a small, understated Christian cross. The shape should suggest a prayerful journey and quiet hope, and read clearly at app-icon scale. Flat, vector-like geometry with clean crisp edges; restrained forest green (#143B33) and warm muted gold (#B58B45), matching the app's existing warm, calm visual direction. Composition: centered compact emblem above a beautifully spaced, highly legible wordmark. Exact text: "PrayerPath" — capital P in Prayer and Path, one word, no other text. Use refined contemporary humanist typography with substantial readable strokes, friendly and dignified. Generous transparent breathing room around the complete logo. Avoid photorealism, mockups, presentation boards, multiple versions, gradients, shadows, 3D, textures, generic clipart praying hands, ornate religious decoration, taglines, or watermarks.
+
+## Final logo prompt
+
+Use the supplied PrayerPath image as a reference for the emblem and wordmark. Make a final clean logo on a SOLID PURE WHITE (#FFFFFF), fully opaque background. Center the gently winding path leading to a cross above the exact wordmark "PrayerPath". Keep the two curved shapes and rounded contemporary wordmark. Render all green shapes and all lettering in flat solid dark forest green #143B33; render the right path shape and cross in flat solid muted gold #B58B45. This is a flat graphic logo, like SVG artwork, with completely even solid fills and crisp edges. WHITE background across the entire canvas. No black anywhere, no transparency, no gradients, no lighting, no glow, no blur, no shadows, no texture. Comfortable generous margins. Single logo only, no alternate designs or additional text.
+
+## App icon prompt
+
+Create the app-icon version of the supplied PrayerPath logo. Preserve exactly the same recognizable emblem: a curving white pathway between a dark forest-green left shape and muted-gold right shape, ascending to a small gold Christian cross. Remove all wordmark lettering. Square canvas, ideally 512 by 512 pixels. Solid opaque warm ivory #F8F5EE background edge to edge; no rounded outer frame because the operating system masks the icon. Center the entire emblem inside the central 65% of the square with generous margin on every side, safe for circular and rounded masks. Flat opaque colors, crisp vector-style edges. No text, no glow, no lighting, no shadows, no gradients, no border, no mockup. One icon only.

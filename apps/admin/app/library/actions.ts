@@ -1,0 +1,62 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { libraryRequest } from "@/lib/library";
+
+export type SaveState = { message: string; ok: boolean };
+const value = (form: FormData, key: string) =>
+  String(form.get(key) ?? "").trim();
+const optional = (form: FormData, key: string) => value(form, key) || null;
+
+export async function saveLibraryRecord(
+  _previous: SaveState,
+  form: FormData,
+): Promise<SaveState> {
+  const kind = value(form, "kind");
+  const id = value(form, "id");
+  if (
+    !["categories", "guides"].includes(kind) ||
+    (id && !/^[0-9a-f-]{36}$/i.test(id))
+  )
+    return { ok: false, message: "Invalid record. Reload the library." };
+  const body =
+    kind === "categories"
+      ? {
+          name: value(form, "name"),
+          slug: value(form, "slug"),
+          description: optional(form, "description"),
+          sort_order: Number(value(form, "sort_order")),
+          is_active: form.get("is_active") === "on",
+        }
+      : {
+          title: value(form, "title"),
+          description: optional(form, "description"),
+          category_id: optional(form, "category_id"),
+          publisher: optional(form, "publisher"),
+          publication_date: optional(form, "publication_date"),
+          status: value(form, "status") || "draft",
+        };
+  try {
+    await libraryRequest(
+      `${kind}${id ? `/${id}` : ""}`,
+      id ? "PUT" : "POST",
+      body,
+    );
+    revalidatePath("/library");
+    revalidatePath("/");
+    return {
+      ok: true,
+      message: id
+        ? "Changes saved."
+        : "Record created. You can find it in the list below.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : "Unable to save. Check your connection and try again.",
+    };
+  }
+}

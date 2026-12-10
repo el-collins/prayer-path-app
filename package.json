@@ -1,0 +1,31 @@
+{
+  "name": "prayerpath",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
+  "scripts": {
+    "dev": "npm run web --workspace @prayerpath/mobile --",
+    "dev:admin": "npm run dev --workspace @prayerpath/admin",
+    "dev:mobile": "npm run start --workspace @prayerpath/mobile",
+    "dev:mobile:web": "npm run web --workspace @prayerpath/mobile",
+    "dev:pwa": "npm run web --workspace @prayerpath/mobile",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node --test packages/api-client/tests/*.test.mjs apps/mobile/tests/*.test.mjs apps/admin/tests/*.test.mjs",
+    "build:admin": "npm run build --workspace @prayerpath/admin",
+    "build:mobile": "npm run export --workspace @prayerpath/mobile",
+    "build:pwa": "npm run build:pwa --workspace @prayerpath/mobile",
+    "format": "prettier --write \"*.{md,json,yml,yaml}\" .prettierrc.json .github apps packages docs assets",
+    "format:check": "prettier --check \"*.{md,json,yml,yaml}\" .prettierrc.json .github apps packages docs assets"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}

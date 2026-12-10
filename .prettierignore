@@ -1,0 +1,8 @@
+PROJECT.md
+package-lock.json
+backend/
+node_modules/
+.next/
+.expo/
+dist/
+.cache/

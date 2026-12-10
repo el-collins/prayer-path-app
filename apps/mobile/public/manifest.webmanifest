@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "PrayerPath",
+  "short_name": "PrayerPath",
+  "description": "A daily space for prayer.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f5ee",
+  "theme_color": "#143b33",
+  "icons": [
+    {
+      "src": "/icons/prayerpath-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

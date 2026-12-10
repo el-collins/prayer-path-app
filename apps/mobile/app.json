@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "PrayerPath",
+    "slug": "prayerpath",
+    "scheme": "prayerpath",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./public/icons/prayerpath-icon.png",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./public/icons/prayerpath-icon.png"
+    }
+  }
+}

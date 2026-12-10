@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#143b33" />
+    <meta
+      name="description"
+      content="Create, read and return to your prayer programmes with PrayerPath."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="PrayerPath" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/prayerpath-icon.png" />
+    <link rel="icon" type="image/png" href="/icons/prayerpath-icon.png" />
+    <title>PrayerPath</title>
+    <style>
+      html,
+      body,
+      #root {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #f8f5ee;
+      }
+      #root {
+        display: flex;
+        flex: 1;
+        height: 100%;
+      }
+    </style>
+    <script src="/register-sw.js" defer></script>
+  </head>
+  <body>
+    <noscript>Please enable JavaScript to use PrayerPath.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

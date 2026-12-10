@@ -1,0 +1,23 @@
+{
+  "name": "@prayerpath/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./native": "./src/native.ts"
+  },
+  "dependencies": {
+    "firebase": "^12.0.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
