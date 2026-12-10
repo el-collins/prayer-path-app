@@ -64,5 +64,7 @@ export async function libraryRequest<T>(
         "The library is unavailable. Please try again.",
     );
   }
-  return response.json() as Promise<T>;
+  return response.status === 204
+    ? (undefined as T)
+    : (response.json() as Promise<T>);
 }

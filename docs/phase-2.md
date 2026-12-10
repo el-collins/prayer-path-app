@@ -9,6 +9,11 @@
   the approval workflow added in [Phase 3](phase-3.md).
 - Category creation and editing, including display order and activation. Inactive
   categories disappear from member category lists; existing references remain.
+- Category deletion (added in Phase 8): `DELETE /admin/categories/{id}` returns
+  409 while any `PrayerGuide` still references it ("Reassign or delete those
+  guides first, or deactivate the category instead."), otherwise deletes the
+  row and records a `category.deleted` audit entry. Deactivation (`is_active`)
+  remains the way to retire a category still in use.
 - Backend checks administrator role and verified email on every operation.
 - Changes and their actor are recorded in the audit trail in the same transaction.
   Updates lock their target row; duplicate category slugs return a conflict.
@@ -63,6 +68,9 @@ administrator and select **Manage prayer library**.
 Backend tests cover permissions, duplicate slugs, category deactivation without
 losing guide references, guide editing/archiving, invalid references, rejection of
 premature publication, audit records, pagination and migration upgrade/downgrade.
+A later test (added in Phase 8, see `docs/progress.md` for current totals) covers
+category deletion: blocked with 409 while a guide references it, then succeeding
+once that reference is cleared.
 Upload tests also cover failed verification, storage outages, duplicate completion,
 role revocation, signed request parameters, and conditional copy when a staging
 object changes.

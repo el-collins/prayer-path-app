@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { saveLibraryRecord } from "@/app/library/actions";
+import { useActionState, useState } from "react";
+import { deleteCategory, saveLibraryRecord } from "@/app/library/actions";
 import type { AdminCategory, Guide } from "@/lib/library";
 
 const input =
@@ -21,6 +21,11 @@ export function LibraryForm({
     message: "",
     ok: false,
   });
+  const [deleteState, deleteAction, deletePending] = useActionState(
+    deleteCategory,
+    { message: "", ok: false },
+  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="kind" value={kind} />
@@ -157,6 +162,35 @@ export function LibraryForm({
       >
         {state.message}
       </p>
+      {kind === "categories" && category && !deleteState.ok && (
+        <div className="pt-2">
+          <button
+            type="button"
+            disabled={deletePending}
+            onClick={() => {
+              if (!confirmingDelete) {
+                setConfirmingDelete(true);
+                return;
+              }
+              const data = new FormData();
+              data.set("id", category.id);
+              void deleteAction(data);
+            }}
+            className="rounded-lg border border-red-700 px-5 py-2 font-semibold text-red-700 disabled:opacity-60"
+          >
+            {deletePending
+              ? "Deleting…"
+              : confirmingDelete
+                ? "Tap again to permanently delete"
+                : "Delete this category"}
+          </button>
+          {deleteState.message && (
+            <p role="alert" className="mt-2 text-red-700">
+              {deleteState.message}
+            </p>
+          )}
+        </div>
+      )}
     </form>
   );
 }

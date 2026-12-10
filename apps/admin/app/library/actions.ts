@@ -60,3 +60,26 @@ export async function saveLibraryRecord(
     };
   }
 }
+
+export async function deleteCategory(
+  _previous: SaveState,
+  form: FormData,
+): Promise<SaveState> {
+  const id = value(form, "id");
+  if (!/^[0-9a-f-]{36}$/i.test(id))
+    return { ok: false, message: "Invalid category. Reload the library." };
+  try {
+    await libraryRequest(`categories/${id}`, "DELETE");
+    revalidatePath("/library");
+    revalidatePath("/");
+    return { ok: true, message: "Category deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : "Unable to delete. Check your connection and try again.",
+    };
+  }
+}

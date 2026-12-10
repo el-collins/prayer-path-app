@@ -86,6 +86,33 @@ def update_category(
     return item
 
 
+@router.delete("/categories/{category_id}", status_code=204)
+def delete_category(category_id: uuid.UUID, user: AdminUser, db: Database) -> None:
+    item = db.scalar(
+        select(PrayerCategory).where(PrayerCategory.id == category_id).with_for_update()
+    )
+    if item is None:
+        raise HTTPException(404, "Category not found.")
+    if db.scalar(select(PrayerGuide.id).where(PrayerGuide.category_id == category_id).limit(1)):
+        raise HTTPException(
+            409,
+            "This category still has prayer guides. Reassign or delete those "
+            "guides first, or deactivate the category instead.",
+        )
+    before = snapshot(item)
+    db.add(
+        AdminAuditLog(
+            actor_id=user.id,
+            action="category.deleted",
+            target_id=item.id,
+            before_data=before,
+            after_data={},
+        )
+    )
+    db.delete(item)
+    db.commit()
+
+
 @router.get("/guides", response_model=list[GuideRead])
 def guides(
     user: AdminUser,

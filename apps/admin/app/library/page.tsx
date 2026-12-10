@@ -141,8 +141,9 @@ export default async function Library({
               Categories
             </h2>
             <p className="mb-4 text-[#465c55]">
-              Deactivate a category to hide it from member category lists.
-              Existing guide references are kept.
+              Deactivate a category to hide it from member category lists
+              while keeping existing guide references. A category can only be
+              permanently deleted once no guide still references it.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
               {result.data.categories.map((category) => (

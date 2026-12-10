@@ -66,6 +66,34 @@ def test_category_duplicate_and_deactivation_preserve_guide(admin):
         assert db.scalar(select(func.count()).select_from(AdminAuditLog)) == 3
 
 
+def test_category_delete_is_blocked_while_a_guide_references_it_then_succeeds(admin):
+    client, engine = admin
+    category = client.post(
+        "/api/v1/admin/categories", headers=headers(), json={"name": "Faith", "slug": "faith"}
+    ).json()
+    guide = client.post(
+        "/api/v1/admin/guides",
+        headers=headers(),
+        json={"title": "Daily", "category_id": category["id"]},
+    ).json()
+    response = client.delete(f"/api/v1/admin/categories/{category['id']}", headers=headers())
+    assert response.status_code == 409
+    assert "still has prayer guides" in response.json()["detail"]
+    client.put(
+        f"/api/v1/admin/guides/{guide['id']}",
+        headers=headers(),
+        json={"title": "Daily", "category_id": None},
+    )
+    response = client.delete(f"/api/v1/admin/categories/{category['id']}", headers=headers())
+    assert response.status_code == 204
+    assert client.get("/api/v1/admin/categories", headers=headers()).json() == []
+    missing = client.delete(f"/api/v1/admin/categories/{uuid.uuid4()}", headers=headers())
+    assert missing.status_code == 404
+    with Session(engine) as db:
+        audit = db.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "category.deleted"))
+        assert audit.before_data["slug"] == "faith"
+
+
 def test_guides_edit_archive_validation_and_pagination(admin):
     client, engine = admin
     response = client.post(

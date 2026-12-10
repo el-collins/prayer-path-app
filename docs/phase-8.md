@@ -124,6 +124,16 @@ still required.
     forwarded headers is safe only because Coolify's proxy is the sole
     entry point in front of this container; it would not be if the
     container were ever reachable directly from the public internet.
+- **Category hard-delete**: prayer categories previously could only be
+  deactivated (`is_active`), never removed — the admin noticed there was no
+  delete action in the library UI. `DELETE /admin/categories/{id}`
+  (`library.py`) 404s if missing, 409s ("still has prayer guides...") if any
+  `PrayerGuide.category_id` still references it, otherwise deletes the row
+  and records a `category.deleted` audit entry — matching the user's choice
+  to block rather than cascade or auto-deactivate. `library-form.tsx` adds a
+  two-tap "Delete this category" button (same pattern as the mobile
+  programme workspace's delete) next to the existing save button, shown
+  only when editing an existing category.
 
 ## Scope boundary
 
@@ -152,7 +162,7 @@ still required.
 
 ## Local verification
 
-- Backend suite: **112 passed, 4 skipped** (same unchanged skip reasons).
+- Backend suite: **113 passed, 4 skipped** (same unchanged skip reasons).
   New coverage: `test_identity.py` (3 tests: raw JSON, base64-encoded JSON,
   and a rejected garbage value) and `test_rate_limit.py` (2 tests: disabled
   by default allows many requests; enabled with a limit of 3/minute returns
