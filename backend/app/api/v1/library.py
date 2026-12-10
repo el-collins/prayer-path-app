@@ -2,16 +2,42 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import AdminUser
 from app.db import Database
-from app.models import AdminAuditLog, PrayerCategory, PrayerGuide, User
+from app.models import (
+    AdminAuditLog,
+    DocumentPage,
+    PrayerCategory,
+    PrayerGuide,
+    SourceDocument,
+    SourcePrayerPoint,
+    User,
+)
 from app.schemas.library import CategoryAdminRead, CategoryWrite, GuideRead, GuideWrite
 
 router = APIRouter(prefix="/admin", tags=["library"])
+
+
+def point_counts(db: Session, guide_id: uuid.UUID) -> tuple[int, int]:
+    rows = db.execute(
+        select(SourcePrayerPoint.review_status, func.count())
+        .select_from(SourcePrayerPoint)
+        .join(DocumentPage)
+        .join(SourceDocument)
+        .where(SourceDocument.guide_id == guide_id)
+        .group_by(SourcePrayerPoint.review_status)
+    ).all()
+    approved = next((count for status, count in rows if status == "approved"), 0)
+    return approved, sum(count for _, count in rows)
+
+
+def with_point_counts(db: Session, item: PrayerGuide) -> PrayerGuide:
+    item.approved_point_count, item.total_point_count = point_counts(db, item.id)  # type: ignore[attr-defined]
+    return item
 
 
 def snapshot(item: PrayerCategory | PrayerGuide) -> dict[str, str]:
@@ -120,7 +146,7 @@ def guides(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[PrayerGuide]:
-    return list(
+    items = list(
         db.scalars(
             select(PrayerGuide)
             .order_by(
@@ -131,6 +157,7 @@ def guides(
             .limit(limit)
         )
     )
+    return [with_point_counts(db, item) for item in items]
 
 
 @router.get("/guides/{guide_id}", response_model=GuideRead)
@@ -138,7 +165,7 @@ def guide(guide_id: uuid.UUID, user: AdminUser, db: Database) -> PrayerGuide:
     item = db.get(PrayerGuide, guide_id)
     if item is None:
         raise HTTPException(404, "Guide not found.")
-    return item
+    return with_point_counts(db, item)
 
 
 def check_category(payload: GuideWrite, db: Session) -> None:
@@ -151,7 +178,7 @@ def create_guide(payload: GuideWrite, user: AdminUser, db: Database) -> PrayerGu
     check_category(payload, db)
     item = PrayerGuide(**payload.model_dump(), created_by=user.id)
     save(db, user, item, "guide.created", {})
-    return item
+    return with_point_counts(db, item)
 
 
 @router.put("/guides/{guide_id}", response_model=GuideRead)
@@ -169,4 +196,4 @@ def update_guide(
     for key, value in payload.model_dump().items():
         setattr(item, key, value)
     save(db, user, item, "guide.updated", before)
-    return item
+    return with_point_counts(db, item)

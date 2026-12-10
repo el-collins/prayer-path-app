@@ -42,3 +42,7 @@ class GuideRead(BaseModel):
     created_by: uuid.UUID
     created_at: datetime
     updated_at: datetime
+    # Defaulted: audit-log snapshots validate against this schema too, and
+    # don't carry point counts (irrelevant to a guide metadata diff).
+    approved_point_count: int = 0
+    total_point_count: int = 0

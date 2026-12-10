@@ -53,6 +53,11 @@ def test_review_publication_and_unpublication_visibility(processing):  # noqa: F
     assert reviewed.json()["original_source_text"] == TEXT
     assert reviewed.json()["version"] == 2
     assert client.put(review_path, headers=headers(), json=body).status_code == 409
+    admin_guide = client.get(
+        f"/api/v1/admin/guides/{payload['guide_id']}", headers=headers()
+    ).json()
+    assert admin_guide["approved_point_count"] == 1
+    assert admin_guide["total_point_count"] == 1
     assert client.post(publication, headers=headers(), json={"published": True}).status_code == 200
     prayers = client.get(member_path, headers=headers("bob")).json()
     assert prayers[0]["text"] == "Reviewed prayer"

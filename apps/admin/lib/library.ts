@@ -17,6 +17,8 @@ export type Guide = {
   publisher: string | null;
   publication_date: string | null;
   status: string;
+  approved_point_count: number;
+  total_point_count: number;
 };
 export async function libraryRequest<T>(
   path: string,

@@ -146,9 +146,13 @@ export function ManualPointForm({ pageId }: { pageId: string }) {
 export function GuidePublication({
   guideId,
   published,
+  approvedPointCount,
+  totalPointCount,
 }: {
   guideId: string;
   published: boolean;
+  approvedPointCount: number;
+  totalPointCount: number;
 }) {
   const [state, action, pending] = useActionState(reviewAction, {
     ok: false,
@@ -159,6 +163,10 @@ export function GuidePublication({
       <input name="action" value="publish" type="hidden" />
       <input name="id" value={guideId} type="hidden" />
       <input name="published" value={String(!published)} type="hidden" />
+      <p className="mb-2 text-sm">
+        {approvedPointCount} of {totalPointCount} prayer
+        {totalPointCount === 1 ? "" : "s"} approved
+      </p>
       <button disabled={pending} className="underline disabled:opacity-50">
         {published ? "Unpublish guide" : "Publish approved prayers"}
       </button>

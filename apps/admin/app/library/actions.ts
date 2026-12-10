@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { libraryRequest } from "@/lib/library";
+import { libraryRequest, type Guide } from "@/lib/library";
 
 export type SaveState = { message: string; ok: boolean };
+export type CreateGuideState = { message: string; ok: boolean; guide: Guide | null };
 const value = (form: FormData, key: string) =>
   String(form.get(key) ?? "").trim();
 const optional = (form: FormData, key: string) => value(form, key) || null;
@@ -53,6 +54,34 @@ export async function saveLibraryRecord(
   } catch (error) {
     return {
       ok: false,
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : "Unable to save. Check your connection and try again.",
+    };
+  }
+}
+
+export async function createGuide(
+  _previous: CreateGuideState,
+  form: FormData,
+): Promise<CreateGuideState> {
+  try {
+    const guide = await libraryRequest<Guide>("guides", "POST", {
+      title: value(form, "title"),
+      description: optional(form, "description"),
+      category_id: optional(form, "category_id"),
+      publisher: optional(form, "publisher"),
+      publication_date: optional(form, "publication_date"),
+      status: "draft",
+    });
+    revalidatePath("/library");
+    revalidatePath("/");
+    return { ok: true, message: "Guide created. Now upload its PDF below.", guide };
+  } catch (error) {
+    return {
+      ok: false,
+      guide: null,
       message:
         error instanceof Error && error.name === "Error"
           ? error.message

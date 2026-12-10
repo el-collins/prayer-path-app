@@ -3,6 +3,7 @@ import { GuidePublication } from "@/components/prayer-review-form";
 import { DocumentUpload } from "@/components/document-upload";
 import { redirect } from "next/navigation";
 import { ApiError } from "@prayerpath/api-client/accounts";
+import { CreateGuideForm } from "@/components/create-guide-form";
 import { LibraryForm } from "@/components/library-form";
 import { SessionControls } from "@/components/session-controls";
 import { libraryRequest, type AdminCategory, type Guide } from "@/lib/library";
@@ -70,7 +71,7 @@ export default async function Library({
               <summary className="mb-4 cursor-pointer text-xl font-semibold">
                 Create a guide
               </summary>
-              <LibraryForm kind="guides" categories={result.data.categories} />
+              <CreateGuideForm categories={result.data.categories} />
             </details>
             <details className="rounded-xl border p-5">
               <summary className="mb-4 cursor-pointer text-xl font-semibold">
@@ -100,12 +101,15 @@ export default async function Library({
                   <summary className="mb-3 cursor-pointer font-semibold">
                     {guide.title}{" "}
                     <span className="ml-2 text-sm font-normal">
-                      {guide.status}
+                      {guide.status} · {guide.approved_point_count}/
+                      {guide.total_point_count} approved
                     </span>
                   </summary>
                   <GuidePublication
                     guideId={guide.id}
                     published={guide.status === "published"}
+                    approvedPointCount={guide.approved_point_count}
+                    totalPointCount={guide.total_point_count}
                   />
                   {guide.status !== "published" ? (
                     <LibraryForm

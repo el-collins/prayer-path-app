@@ -92,6 +92,12 @@ still required.
     `getRedirectResult(auth)` once on mount to surface any error from a
     completed redirect (a successful sign-in is already picked up by the
     existing `onIdTokenChanged`-based `useAuthState` hook without this call).
+  - The buttons carry the standard multi-color Google "G" mark (inline SVG,
+    no new dependency). Admin renders it directly; the PWA uses a
+    `google-icon.web.tsx`/`google-icon.tsx` platform split — the mobile/
+    native build has no SVG renderer installed (no `react-native-svg`
+    dependency), but the button itself is already web-only, so the native
+    file just returns `null` and is never actually invoked.
   - Requires the Google provider enabled in the Firebase console (the user
     did this already) and every deployed hostname — PWA and admin — listed
     under Authentication's authorized domains, or the redirect/popup fails;

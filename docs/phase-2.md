@@ -14,6 +14,24 @@
   guides first, or deactivate the category instead."), otherwise deletes the
   row and records a `category.deleted` audit entry. Deactivation (`is_active`)
   remains the way to retire a category still in use.
+- Combined guide creation and PDF upload (added in Phase 8, in response to an
+  admin's direct UX complaint that the two-step flow — create the guide, then
+  hunt for it in the list below to attach a PDF — was unnecessarily long):
+  `CreateGuideForm` creates the guide via a new `createGuide` server action,
+  then renders the existing `DocumentUpload` component inline in the same
+  card immediately on success, with no navigation or list-scrolling needed.
+  The underlying two network calls (create guide, then start/track the R2
+  upload) are unchanged — the presigned-PUT-with-progress upload mechanism
+  still needs a real `guide_id` to exist first and still runs client-side for
+  progress/resume, so there was no way to collapse it into a single request;
+  what changed is that the admin now sees it happen in one uninterrupted
+  screen instead of two separate ones.
+- `GuideRead` (admin API) and the admin `/library` page now show
+  `approved_point_count`/`total_point_count` next to Publish/Unpublish and in
+  each guide's summary line — added because an admin reported clicking
+  "Publish approved prayers" with no visible indication of whether anything
+  was actually approved. The publish gate itself (409 unless at least one
+  point is approved) is unchanged; this only makes its state visible.
 - Backend checks administrator role and verified email on every operation.
 - Changes and their actor are recorded in the audit trail in the same transaction.
   Updates lock their target row; duplicate category slugs return a conflict.

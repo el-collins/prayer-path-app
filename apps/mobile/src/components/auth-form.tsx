@@ -11,6 +11,7 @@ import {
   type Auth,
 } from "@prayerpath/auth";
 import { AccountButton } from "./account-button";
+import { GoogleIcon } from "./google-icon";
 
 export function AuthForm({ auth }: { auth: Auth }) {
   const [mode, setMode] = useState<"sign-in" | "sign-up" | "reset">("sign-in");
@@ -86,6 +87,7 @@ export function AuthForm({ auth }: { auth: Auth }) {
         <>
           <AccountButton
             secondary
+            icon={<GoogleIcon />}
             title="Continue with Google"
             disabled={busy}
             onPress={signInWithGoogle}
