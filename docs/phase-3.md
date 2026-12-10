@@ -18,7 +18,9 @@ AI calls were used.
    Source wording and scripture references must occur literally in the supplied
    page; invented content and duplicate points are rejected. Pages are attributed
    by the backend, not trusted from AI output. Provider/model/prompt version,
-   confidence, timestamp and job ID are recorded. All results begin as drafts.
+   confidence, timestamp and job ID are recorded. AI-identified results are
+   approved automatically on creation (changed in Phase 8 — see note below);
+   points added manually on the review screen still begin as drafts.
 4. **Review workspace:** one source page at a time, source text alongside prayer
    points, original-PDF download, manual draft creation, editable display wording,
    categories and scripture references, notes, approve/reject/save-draft actions.
@@ -38,7 +40,8 @@ Jobs are durable in PostgreSQL. Redis/Celery dispatch carries a job ID and attem
 token. Repeated clicks reuse an active/completed job; stale queued messages cannot
 run a newer attempt. A run token fences writes from superseded workers. Failed
 AI identification resumes at unfinished pages; successful pages and reviewed
-points remain unchanged. Completion does not approve any prayer automatically.
+points remain unchanged. As of Phase 8, AI-identified points are approved on
+creation; see the note below.
 
 The document details screen polls status every five seconds while active. Jobs
 continue when the page closes. Queue failures are recorded and can be retried.
@@ -78,8 +81,33 @@ OCR languages require their matching Tesseract language packs.
 
 In the admin dashboard: **Library → Documents → document → Extract text**. Once
 finished, open **Review extracted pages**. You can add exact source passages as
-drafts without any AI configuration. Review and approve points, then publish the
-guide from the library. Programme creation itself remains Phase 4 work.
+drafts without any AI configuration; those still need approval. AI-identified
+points are approved automatically (see Phase 8 note below) — publish the guide
+from the library once extraction finishes. Programme creation itself remains
+Phase 4 work.
+
+> **Changed in Phase 8** — an admin reported that approving extracted points
+> one by one (potentially 100+ per guide) was unworkable at the volume they
+> actually upload: multiple full guideline PDFs at once, each meant to go
+> live as soon as it's extracted, not reviewed point-by-point first. The
+> per-point approval gate above was the original design (catch OCR/AI
+> mistakes before members see them), but it didn't fit that workflow, so by
+> the admin's explicit choice it's now opt-out instead of opt-in:
+> `SourcePrayerPoint` rows created by AI identification
+> (`backend/app/services/extraction/jobs.py`) are now inserted with
+> `review_status="approved"` directly, so they're publishable — and visible
+> to members once the guide is published — the moment extraction finishes.
+> Manually-added points (via the review screen's "add a draft" form, or the
+> `POST /admin/pages/{page_id}/points` endpoint directly) are unaffected and
+> still default to `"draft"`. The review screen (`/library/documents/{id}/review`)
+> is still fully functional and now doubles as a spot-check tool: an admin
+> can open it after extraction, skim the AI output (`review_note` and
+> `confidence` are still recorded per point), and reject or rewrite anything
+> wrong — that `PUT /admin/points/{id}` flow is unchanged. The risk this
+> accepts: a bad OCR line or hallucinated-sounding wording (though source
+> text itself is still validated against the page, see §3 above) can be
+> live to members until someone notices and rejects it, rather than being
+> blocked up front.
 
 ## Deferred AI provider selection
 

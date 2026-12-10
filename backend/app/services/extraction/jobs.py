@@ -146,6 +146,13 @@ def run_job(
                                     source_hash=digest,
                                     scripture_references=item.scripture_references,
                                     review_note=item.review_note,
+                                    # Auto-approved: members see extracted text as
+                                    # soon as extraction finishes, no per-point
+                                    # admin review required. Admins can still
+                                    # reject or rewrite an individual point
+                                    # afterwards (PUT /admin/points/{id}) if
+                                    # extraction got something wrong.
+                                    review_status="approved",
                                     extraction_metadata={
                                         "provider": provider.provider,
                                         "model": provider.model,

@@ -140,6 +140,23 @@ still required.
   two-tap "Delete this category" button (same pattern as the mobile
   programme workspace's delete) next to the existing save button, shown
   only when editing an existing category.
+- **Guide-creation and review UX**, all in response to one admin's reported
+  friction after actually using the library day to day:
+  - Create-guide and PDF upload merged into one screen: `CreateGuideForm`
+    creates the guide, then renders `DocumentUpload` inline immediately —
+    no more creating the guide, then hunting for it in the list below to
+    attach a PDF.
+  - The library's draft-guide rows and the upload card now show whether a
+    PDF is already attached ("No PDF yet" / "PDF upload pending" / "PDF
+    uploaded") instead of always rendering a blank upload form.
+  - `GuideRead` gained `approved_point_count`/`total_point_count`, shown
+    next to Publish/Unpublish and in each guide's summary line — the admin
+    had no way to tell whether "Publish approved prayers" had anything to
+    actually publish.
+  - AI-identified prayer points are now approved automatically on creation
+    instead of needing one-by-one admin approval — see the Phase 8 note in
+    [phase-3.md](phase-3.md#jobs-and-persistence) for the full rationale and
+    what's unaffected (manually-added points still default to draft).
 
 ## Scope boundary
 

@@ -1,11 +1,15 @@
 import uuid
+from unittest.mock import Mock
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from test_accounts import headers
 from test_documents import admin, documents, library_accounts  # noqa: F401
-from test_extraction import TEXT, processing  # noqa: F401
+from test_extraction import TEXT, identification, processing  # noqa: F401
 
-from app.models import DocumentPage
+from app.core.config import Settings
+from app.models import DocumentPage, ExtractionJob, SourcePrayerPoint
+from app.services.extraction.jobs import run_job
 
 
 def test_review_publication_and_unpublication_visibility(processing):  # noqa: F811
@@ -76,6 +80,42 @@ def test_review_publication_and_unpublication_visibility(processing):  # noqa: F
     assert client.get("/api/v1/guides", headers=headers("bob")).json() == []
     assert client.post(publication, headers=headers(), json={"published": False}).status_code == 200
     assert client.get(member_path, headers=headers("bob")).status_code == 404
+
+
+def test_extracted_points_are_approved_automatically_without_manual_review(
+    processing,  # noqa: F811
+):
+    client, engine, _, payload, doc_id, _ = processing
+    with Session(engine) as db:
+        page = DocumentPage(
+            document_id=uuid.UUID(doc_id),
+            page_number=1,
+            text=TEXT,
+            ocr_used=False,
+            needs_review=False,
+        )
+        db.add(page)
+        db.commit()
+        job = ExtractionJob(
+            document_id=uuid.UUID(doc_id),
+            kind="identify",
+            requested_by=uuid.UUID(client.get("/api/v1/me", headers=headers()).json()["id"]),
+            run_token=uuid.uuid4(),
+        )
+        db.add(job)
+        db.commit()
+        job_id, token = job.id, job.run_token
+    provider = Mock(provider="test", model="fixture")
+    provider.identify.return_value = identification()
+    run_job(engine, Settings(_env_file=None), job_id, token, identifier=provider)
+    with Session(engine) as db:
+        point = db.scalar(select(SourcePrayerPoint))
+        assert point.review_status == "approved"
+    publication = f"/api/v1/admin/guides/{payload['guide_id']}/publication"
+    assert client.post(publication, headers=headers(), json={"published": True}).status_code == 200
+    member_path = f"/api/v1/guides/{payload['guide_id']}/points"
+    prayers = client.get(member_path, headers=headers("bob")).json()
+    assert prayers[0]["text"] == TEXT
 
 
 def test_processing_review_reject_members_and_identification_requires_setup(processing):  # noqa: F811

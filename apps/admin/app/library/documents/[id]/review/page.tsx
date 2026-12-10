@@ -100,9 +100,13 @@ export default async function Review({
               <ManualPointForm key={result.page.id} pageId={result.page.id} />
             </section>
             <section className="space-y-5">
-              <h2 className="text-xl font-semibold">
-                Drafts and reviewed points
-              </h2>
+              <h2 className="text-xl font-semibold">Prayer points</h2>
+              <p className="text-sm">
+                AI-identified points are approved automatically and publish
+                as-is. Spot-check them here and reject or edit any that are
+                wrong. Points you add manually below start as drafts and need
+                approval first.
+              </p>
               {result.points.length === 0 && (
                 <p>
                   No prayer points on this page yet. Add a draft from the source
