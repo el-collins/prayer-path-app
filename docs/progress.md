@@ -13,7 +13,7 @@ checks listed in each phase report. No production release has been deployed.
 | 5 — Programme batches    | Planning/plan table split from generation, durable batches, lease/retry, progress APIs and member UI   | Backend/client tests pass; live PostgreSQL/Redis/worker and device UI acceptance pending |
 | 6 — AI/hybrid programmes | AI-assisted/hybrid generation, adapter pair (json_http/ollama), provenance, labels, usage tracking     | Backend/client tests pass; no live AI provider test, device UI acceptance pending |
 | 7 — Export/history       | PDF/DOCX export jobs, content-version reuse, incomplete-export notes, archive/delete                    | Backend/client tests pass; no live worker/R2 test, device UI acceptance pending |
-| 8 — Release              | Docker healthchecks (backend/admin/PWA), base64 Firebase credential support, rate limiting, request logging, 2 Coolify-deploy Dockerfile bugs fixed, Google sign-in (web) | Live Coolify deploy still in progress (user reporting errors as they appear), security, monitoring, backups, PWA/APK verification, Google sign-in not yet exercised live |
+| 8 — Release              | Docker healthchecks, base64 Firebase credential support, rate limiting, request logging, Google sign-in (web), 5 real Coolify-deploy bugs found and fixed (2 by me, 3 directly by the user) | Confirming all 3 resources are fully up end-to-end, security, monitoring, backups, PWA/APK verification, Google sign-in not yet exercised live |
 
 Remaining cross-phase administration: user/role management UI, full dashboard
 metrics, operational job/audit views, settings and content retention. Offline

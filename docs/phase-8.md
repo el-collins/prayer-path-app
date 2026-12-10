@@ -96,6 +96,34 @@ still required.
     did this already) and every deployed hostname — PWA and admin — listed
     under Authentication's authorized domains, or the redirect/popup fails;
     see [Firebase setup](firebase-setup.md).
+- **Three more deploy bugs, found and fixed by the user directly against
+  their live Coolify instance** (not by me — recorded here per the usual
+  practice of tracking what's actually true of the deployed system):
+  - `apps/admin/Dockerfile`: the three final `COPY --from=builder` layers
+    gained `--chown=nextjs:nextjs`, and a `.next/cache` directory is now
+    created and chowned to `nextjs` before `USER nextjs` takes over. Next's
+    standalone server writes to `.next/cache` at runtime; without the
+    chown, those files were root-owned and the non-root `nextjs` user
+    couldn't write to them.
+  - `backend/Dockerfile`: the api role's default `CMD` now runs
+    `alembic upgrade head` before starting `uvicorn`, so every deploy
+    migrates the database automatically. The worker resource overrides
+    `CMD` entirely (per `docs/deployment.md`) and is unaffected. This is
+    single-instance-safe only — if the api resource is ever scaled to more
+    than one replica, concurrent containers would race running the
+    migration together; not a concern at the current scale, but worth
+    revisiting before scaling api horizontally.
+  - `apps/admin/app/api/session/route.ts`: the same-origin check compared
+    the request's `Origin` header against `request.nextUrl.origin`, which
+    behind Coolify's reverse proxy resolves to the container's *internal*
+    address (`http://0.0.0.0:3000`, from `HOSTNAME=0.0.0.0`) rather than the
+    public hostname — so the check failed for every request. It now prefers
+    an explicit `ADMIN_ORIGIN` env var if set, else reconstructs the
+    expected origin from `X-Forwarded-Host`/`X-Forwarded-Proto` (falling
+    back to plain `Host`/the request's own protocol). Trusting those
+    forwarded headers is safe only because Coolify's proxy is the sole
+    entry point in front of this container; it would not be if the
+    container were ever reachable directly from the public internet.
 
 ## Scope boundary
 
@@ -145,14 +173,17 @@ still required.
 
 ## Acceptance still required
 
-- The user is deploying the current images to Coolify directly and will
-  report back any errors; no `docker build`/deploy has been run from this
-  session itself.
-- No live healthcheck has been observed passing in Coolify yet, and the
-  admin image's Dockerfile fix has not been confirmed against a real build
-  either — only the underlying mechanism was verified locally (the IPv6
-  theory via `127.0.0.1` being the known fix for this exact Alpine/musl
-  symptom; the nested-`node_modules` theory via reading the lockfile).
+- The user is deploying the current images to Coolify directly and
+  reporting back errors as they appear; no `docker build`/deploy has been
+  run from this session itself. Several real bugs have already surfaced and
+  been fixed this way across both rounds (admin Turbopack/nested-
+  node_modules, IPv6 healthchecks, standalone-server cache permissions,
+  automatic migrations on boot, and the proxied same-origin check) — none
+  of them were, or could have been, caught by the local test/build/lint
+  suite, since they only manifest against the real Coolify proxy and a
+  real container filesystem/user.
+- Whether all three resources are now fully up and reachable end-to-end
+  has not been confirmed in this conversation.
 - Google sign-in has not been exercised against a live Firebase project or
   a real browser from this session — the user enabled the provider in the
   Firebase console but it has not yet been clicked through end to end.

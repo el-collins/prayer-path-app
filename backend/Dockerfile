@@ -21,6 +21,7 @@ EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD ["python", "healthcheck.py"]
-	
-#CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# worker resource overrides this CMD with the celery start command instead;
+# this default (api role) runs migrations on every boot. Single-instance
+# only: concurrent replicas would race running alembic upgrade head together.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

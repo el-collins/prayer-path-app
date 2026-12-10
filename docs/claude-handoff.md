@@ -93,8 +93,20 @@ reproduced against a real build. Google sign-in (web-only: PWA + admin,
 alongside email/password, not replacing it) was added after the user
 enabled the provider in the Firebase console — admin uses `signInWithPopup`,
 the PWA uses `signInWithRedirect` (no popup host in an installed/standalone
-PWA); see [Phase 8](phase-8.md). No monitoring/alerting, backup strategy, or
-PWA/APK device acceptance exists yet.
+PWA); see [Phase 8](phase-8.md). The user also found and fixed three more
+deploy bugs directly on their own Coolify instance, not through me: admin's
+standalone server couldn't write `.next/cache` as the non-root `nextjs` user
+(fixed with `--chown`/an explicit `mkdir`+`chown`); the api role's `CMD` now
+runs `alembic upgrade head` before `uvicorn` on every boot (single-instance-
+safe only); and `session/route.ts`'s same-origin check compared against
+`request.nextUrl.origin`, which behind Coolify's proxy is the container's
+internal address, not the public hostname — it now trusts
+`X-Forwarded-Host`/`X-Forwarded-Proto` (or an explicit `ADMIN_ORIGIN`).
+None of these five deploy bugs (two found by me, three by the user) were
+catchable by the local test/build/lint suite — check whether all three
+resources are now fully up before assuming anything deploy-related is
+still broken. No monitoring/alerting, backup strategy, or PWA/APK device
+acceptance exists yet.
 
 ### Phase 7 boundary
 
