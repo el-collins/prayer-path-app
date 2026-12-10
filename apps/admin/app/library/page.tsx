@@ -8,6 +8,7 @@ import { LibraryForm } from "@/components/library-form";
 import { SessionControls } from "@/components/session-controls";
 import { libraryRequest, type AdminCategory, type Guide } from "@/lib/library";
 import { serverApi, sessionToken } from "@/lib/session";
+import type { SourceDocument } from "@/app/library/documents/actions";
 
 export default async function Library({
   searchParams,
@@ -27,7 +28,20 @@ export default async function Library({
       libraryRequest<AdminCategory[]>("categories"),
       libraryRequest<Guide[]>(`guides?limit=20&offset=${(page - 1) * 20}`),
     ]);
-    return { categories, guides };
+    const draftGuides = guides.filter((guide) => guide.status === "draft");
+    const documentLists = await Promise.all(
+      draftGuides.map((guide) =>
+        libraryRequest<SourceDocument[]>(
+          `documents?guide_id=${guide.id}&limit=1`,
+        ).catch(() => [] as SourceDocument[]),
+      ),
+    );
+    const documentByGuideId = new Map<string, SourceDocument>();
+    draftGuides.forEach((guide, index) => {
+      const document = documentLists[index][0];
+      if (document) documentByGuideId.set(guide.id, document);
+    });
+    return { categories, guides, documentByGuideId };
   })().then(
     (data) => ({ data, error: null }),
     (error: unknown) => ({ data: null, error }),
@@ -93,7 +107,17 @@ export default async function Library({
               </p>
             )}
             <div className="space-y-3">
-              {result.data.guides.map((guide) => (
+              {result.data.guides.map((guide) => {
+                const document = result.data!.documentByGuideId.get(guide.id);
+                const documentStatus =
+                  guide.status !== "draft"
+                    ? null
+                    : document
+                      ? document.processing_status === "uploaded"
+                        ? "PDF uploaded"
+                        : "PDF upload pending"
+                      : "No PDF yet";
+                return (
                 <details
                   key={guide.id}
                   className="rounded-xl border bg-white p-5"
@@ -103,6 +127,7 @@ export default async function Library({
                     <span className="ml-2 text-sm font-normal">
                       {guide.status} · {guide.approved_point_count}/
                       {guide.total_point_count} approved
+                      {documentStatus ? ` · ${documentStatus}` : ""}
                     </span>
                   </summary>
                   <GuidePublication
@@ -121,10 +146,11 @@ export default async function Library({
                     <p>Unpublish this guide before editing its metadata.</p>
                   )}
                   {guide.status === "draft" && (
-                    <DocumentUpload guideId={guide.id} />
+                    <DocumentUpload guideId={guide.id} existing={document} />
                   )}
                 </details>
-              ))}
+                );
+              })}
             </div>
             <nav aria-label="Guide pages" className="my-6 flex gap-5">
               {page > 1 && (
