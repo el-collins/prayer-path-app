@@ -19,6 +19,7 @@ from app.services.extraction.identifier import (
 )
 from app.services.extraction.pdf import ExtractedPage, ExtractionError, extract_isolated
 from app.services.storage import DocumentStorage, get_document_storage
+from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,48 @@ def lease_active(job: ExtractionJob) -> bool:
 def owned_job(db: Session, job_id: uuid.UUID, token: uuid.UUID) -> ExtractionJob | None:
     job = db.scalar(select(ExtractionJob).where(ExtractionJob.id == job_id).with_for_update())
     return job if job and job.run_token == token and job.status == "running" else None
+
+
+def queue_identification(
+    engine: Engine, document_id: uuid.UUID, requested_by: uuid.UUID, settings: Settings
+) -> None:
+    """Auto-chain identification right after extraction finishes, so an admin
+    doesn't have to click twice for the one thing they always do next. Never
+    lets an auto-chain failure affect the extract job's own "completed" status
+    — on any problem here, the admin still has the manual retry button."""
+    try:
+        get_identifier(settings)
+    except ExtractionError:
+        return  # No AI provider configured; text/OCR and manual review still work.
+    try:
+        with Session(engine) as db:
+            job = db.scalar(
+                select(ExtractionJob)
+                .where(ExtractionJob.document_id == document_id, ExtractionJob.kind == "identify")
+                .with_for_update()
+            )
+            if job and (
+                job.status == "completed"
+                or (job.status in {"queued", "running"} and lease_active(job))
+            ):
+                return
+            if job is None:
+                job = ExtractionJob(
+                    document_id=document_id, kind="identify", requested_by=requested_by
+                )
+                db.add(job)
+            token = uuid.uuid4()
+            job.status, job.stage, job.error_message = "queued", "queued", None
+            job.run_token = token
+            job.requested_by = requested_by
+            job.lease_until = datetime.now(UTC) + timedelta(minutes=15)
+            db.commit()
+            job_id = job.id
+        celery_app.send_task(
+            "prayerpath.process_document", args=[str(job_id), str(token)], retry=False
+        )
+    except Exception:
+        logger.error("auto_chain_identify_failed document_id=%s", document_id)
 
 
 def run_job(
@@ -176,6 +219,7 @@ def run_job(
                 None,
                 None,
             )
+            requested_by = job.requested_by
             db.add(
                 AdminAuditLog(
                     actor_id=job.requested_by,
@@ -186,6 +230,8 @@ def run_job(
                 )
             )
             db.commit()
+        if kind == "extract":
+            queue_identification(engine, document_id, requested_by, settings)
     except Exception as error:
         # Log identifiers and error classes only, never source text/provider bodies.
         logger.error(

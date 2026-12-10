@@ -11,7 +11,7 @@ import urllib.request
 
 def api_healthy() -> bool:
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=3):
+        with urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=2):
             return True
     except Exception:
         return False
@@ -20,9 +20,17 @@ def api_healthy() -> bool:
 def worker_healthy() -> bool:
     try:
         result = subprocess.run(
-            ["celery", "-A", "app.workers.celery_app", "inspect", "ping", "--timeout", "5"],
+            [
+                "celery",
+                "-A",
+                "app.workers.celery_app:celery_app",
+                "inspect",
+                "ping",
+                "--timeout",
+                "5",
+            ],
             capture_output=True,
-            timeout=10,
+            timeout=7,
         )
         return result.returncode == 0
     except Exception:

@@ -66,7 +66,7 @@ export default async function Library({
       <p className="my-4 text-[#465c55]">
         Organise guides and categories, upload private source PDFs, and
         publish once extraction finishes. Extracted prayers are approved
-        automatically — spot-check them from a document's review page and
+        automatically — spot-check them from a document&apos;s review page and
         reject or edit any that are wrong. Draft guides are not visible to
         members.
       </p>

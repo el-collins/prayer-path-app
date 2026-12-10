@@ -13,9 +13,41 @@ still required.
   healthcheck)" for the PWA on a real deploy attempt:
   - `backend/Dockerfile`: `backend/healthcheck.py` probes the api's
     `/api/v1/health` liveness endpoint first, and falls back to
-    `celery inspect ping` if that fails — one script works for both the api
-    and worker resources (same image, different start command), so Coolify
-    needs no extra per-resource healthcheck configuration.
+    `celery inspect ping` if that fails — one script was meant to work for
+    both the api and worker resources (same image, different start command)
+    with no extra per-resource healthcheck configuration. **Correction, found
+    live on Coolify after the worker resource was actually deployed**: a
+    worker container kept getting marked unhealthy and rolled back even
+    though Celery itself was running fine and successfully processing
+    `process_document` tasks. Two real problems, both now fixed:
+    - `worker_healthy()`'s `celery ... inspect ping` call used
+      `-A app.workers.celery_app` with no explicit `:celery_app` — missing
+      the attribute name every other invocation uses (`docker-compose.yml`'s
+      worker healthcheck, the retry command above). Confirmed locally that
+      Celery can still resolve the app this way via its own fallback
+      discovery, so this wasn't a hard failure, but it was an unintentional
+      inconsistency depending on Celery-internal behavior instead of being
+      explicit — now pinned to `app.workers.celery_app:celery_app`
+      everywhere.
+    - More importantly: `api_healthy()` (3s) plus `worker_healthy()` (10s)
+      could together take close to, or over, the Dockerfile `HEALTHCHECK`'s
+      own `--timeout=10s` for the *whole* script — on a worker-only
+      container, `api_healthy()` always fails first (nothing listens on
+      port 8000), so every probe paid both costs back to back. If Docker's
+      own per-probe timeout fires before the script returns, that probe
+      counts as failed regardless of what the script would have reported,
+      which stacks up to `--retries=3` and triggers Coolify's "not healthy,
+      rolling back" behavior — independent of whether Celery is actually
+      fine. Tightened to 2s + 7s (9s total, under the 10s ceiling).
+    - **Workaround already applied in production** (this was the actual fix
+      that got the live worker resource staying up, before the above code
+      fix existed): Coolify's own dashboard Healthcheck, set to check type
+      **Container command** running `celery -A
+      app.workers.celery_app:celery_app inspect ping` directly — bypassing
+      `healthcheck.py` and its `api_healthy()` branch entirely for this
+      resource. This is fine to leave in place even with the script fixed;
+      it's one less moving part for a container that's never going to serve
+      HTTP.
   - `apps/admin/Dockerfile`: a new unauthenticated
     `GET /api/health` route (`apps/admin/app/api/health/route.ts`), probed
     with a plain Node `http.get` (no extra dependency).
@@ -157,6 +189,10 @@ still required.
     instead of needing one-by-one admin approval — see the Phase 8 note in
     [phase-3.md](phase-3.md#jobs-and-persistence) for the full rationale and
     what's unaffected (manually-added points still default to draft).
+  - Identify now auto-chains right after Extract finishes (same note in
+    phase-3.md), instead of needing a second manual click every time — only
+    when an AI adapter is configured; otherwise it's a silent no-op and
+    manual review keeps working exactly as before.
 
 ## Scope boundary
 
@@ -211,12 +247,21 @@ still required.
   run from this session itself. Several real bugs have already surfaced and
   been fixed this way across both rounds (admin Turbopack/nested-
   node_modules, IPv6 healthchecks, standalone-server cache permissions,
-  automatic migrations on boot, and the proxied same-origin check) — none
-  of them were, or could have been, caught by the local test/build/lint
-  suite, since they only manifest against the real Coolify proxy and a
-  real container filesystem/user.
-- Whether all three resources are now fully up and reachable end-to-end
-  has not been confirmed in this conversation.
+  automatic migrations on boot, the proxied same-origin check, and the
+  worker resource's healthcheck — see above) — none of them were, or could
+  have been, caught by the local test/build/lint suite, since they only
+  manifest against the real Coolify proxy and a real container
+  filesystem/user.
+- The worker resource did not exist as a separate Coolify resource at all
+  until this stretch — only api and pwa (plus the managed redis/postgres)
+  were deployed, so queued extraction/identification jobs sat forever with
+  nothing consuming them. Confirmed fixed live: a new resource running
+  `--entrypoint "sh -c 'celery -A app.workers.celery_app:celery_app worker
+  --loglevel=info --concurrency=2 --hostname=worker@%h'"` (via Coolify's
+  Custom Docker options field — Dockerfile-based apps have no separate
+  "start command" field), same env vars as api, now processes jobs; its
+  `inspect ping` replies, and it's successfully run real `process_document`
+  tasks.
 - Google sign-in has not been exercised against a live Firebase project or
   a real browser from this session — the user enabled the provider in the
   Firebase console but it has not yet been clicked through end to end.

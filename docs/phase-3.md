@@ -108,6 +108,22 @@ Phase 4 work.
 > text itself is still validated against the page, see §3 above) can be
 > live to members until someone notices and rejects it, rather than being
 > blocked up front.
+>
+> A second, related complaint from the same admin: extraction and
+> identification were two separate manual clicks ("Extract text / retry",
+> then wait, then "Identify prayers / retry"), with no indication of what
+> the second button actually did differently from the first — in practice
+> an admin always wants both to run back to back, never just one. Identify
+> now auto-chains after extract: `queue_identification()` in
+> `backend/app/services/extraction/jobs.py` runs right after an "extract"
+> job completes, and queues + dispatches an "identify" job for the same
+> document automatically — but only if an AI adapter is actually configured
+> (`get_identifier()` succeeds); if it isn't, this is a silent no-op, so a
+> text/OCR-and-manual-drafts-only deployment behaves exactly as before. The
+> "Identify prayers / retry" button in the admin UI still exists and still
+> works manually — it's needed to retry a failed/stalled identify job, or to
+> run it later if AI wasn't configured at extraction time — but an admin no
+> longer has to click it as a matter of routine.
 
 ## Deferred AI provider selection
 

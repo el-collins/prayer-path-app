@@ -55,9 +55,11 @@ export function DocumentProcessing({
     <section className="my-8 space-y-4 rounded-xl border p-5">
       <h2 className="text-xl font-semibold">Extract and review</h2>
       <p>
-        Extract page text first. Scanned pages use OCR. Then identify prayer
-        points using your configured AI adapter, or add drafts manually in the
-        review workspace.
+        Extract page text first (scanned pages use OCR). If an AI adapter is
+        configured, prayer identification starts automatically once
+        extraction finishes — no need to click it separately. Use
+        &quot;Identify prayers / retry&quot; only to retry a failed run, or if
+        you&apos;re adding drafts manually instead.
       </p>
       {jobs.map((job) => (
         <div key={job.id} className="border-l-4 border-[#143b33] pl-3">

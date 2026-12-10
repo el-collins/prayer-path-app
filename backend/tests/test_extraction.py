@@ -17,7 +17,7 @@ from app.services.extraction.identifier import (
     IdentifiedPoint,
     validate_identification,
 )
-from app.services.extraction.jobs import run_job
+from app.services.extraction.jobs import queue_identification, run_job
 from app.services.extraction.pdf import ExtractedPage, ExtractionError, extract_pdf
 
 TEXT = "Father, strengthen our community in love and faith. Acts 2:47"
@@ -209,6 +209,33 @@ def test_identification_retry_keeps_completed_pages_and_reviewed_points(processi
             ).approved_display_text
             == "Reviewed wording"
         )
+
+
+def test_identify_auto_chains_after_extract_only_when_ai_is_configured(
+    processing, monkeypatch  # noqa: F811
+):
+    client, engine, _, _, doc_id, _ = processing
+    requested_by = uuid.UUID(client.get("/api/v1/me", headers=headers()).json()["id"])
+
+    # No AI provider configured (the test default): auto-chain is a no-op,
+    # exactly like a real deployment that only wants manual/OCR review.
+    sent = Mock()
+    monkeypatch.setattr("app.services.extraction.jobs.celery_app.send_task", sent)
+    queue_identification(engine, uuid.UUID(doc_id), requested_by, Settings(_env_file=None))
+    sent.assert_not_called()
+    with Session(engine) as db:
+        assert db.scalar(select(ExtractionJob).where(ExtractionJob.kind == "identify")) is None
+
+    # AI provider configured: auto-chain queues an identify job and dispatches it,
+    # so an admin never has to click "Identify prayers" by hand after extraction.
+    monkeypatch.setattr("app.services.extraction.jobs.get_identifier", lambda settings: Mock())
+    queue_identification(engine, uuid.UUID(doc_id), requested_by, Settings(_env_file=None))
+    sent.assert_called_once()
+    with Session(engine) as db:
+        job = db.scalar(select(ExtractionJob).where(ExtractionJob.kind == "identify"))
+        assert job is not None
+        assert job.status == "queued"
+        assert job.requested_by == requested_by
 
 
 def test_isolated_extractor_runs_real_pdf_subprocess(tmp_path):
